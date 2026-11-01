@@ -1,8 +1,16 @@
 ---
-- name: Unmount the volume and remove its fstab entry
+# Unmount, then drop the fstab line, in two steps. state: absent would also remove the
+# mount point directory, and fails if anything was ever written into it while the volume
+# was not mounted. The directory and anything in it are left for the operator.
+- name: Unmount the volume
   ansible.posix.mount:
     path: "{{ gluster_client_mount_point }}"
-    state: absent
+    state: unmounted
+
+- name: Remove the volume's fstab entry
+  ansible.posix.mount:
+    path: "{{ gluster_client_mount_point }}"
+    state: absent_from_fstab
 
 - name: Remove the client's Gluster state
   ansible.builtin.file:

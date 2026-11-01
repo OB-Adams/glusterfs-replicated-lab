@@ -1,23 +1,33 @@
 ---
-- name: Remove the Prometheus and Grafana containers
-  containers.podman.podman_container:
-    name: "{{ item }}"
-    state: absent
-  loop: [grafana, prometheus]
+# The Podman tasks run only while Podman is installed, so the teardown can be run again
+# after a partial run that already removed it.
+- name: Check whether Podman is installed
+  ansible.builtin.stat:
+    path: /usr/bin/podman
+  register: monitoring_server_podman
 
-- name: Remove the data volumes
-  containers.podman.podman_volume:
-    name: "{{ item }}"
-    state: absent
-  loop: [grafana-data, prometheus-data]
+- name: Remove the containers, volumes and images
+  when: monitoring_server_podman.stat.exists
+  block:
+    - name: Remove the Prometheus and Grafana containers
+      containers.podman.podman_container:
+        name: "{{ item }}"
+        state: absent
+      loop: [grafana, prometheus]
 
-- name: Remove the images
-  containers.podman.podman_image:
-    name: "{{ item }}"
-    state: absent
-  loop:
-    - "{{ monitoring_server_grafana_image }}"
-    - "{{ monitoring_server_prometheus_image }}"
+    - name: Remove the data volumes
+      containers.podman.podman_volume:
+        name: "{{ item }}"
+        state: absent
+      loop: [grafana-data, prometheus-data]
+
+    - name: Remove the images
+      containers.podman.podman_image:
+        name: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ monitoring_server_grafana_image }}"
+        - "{{ monitoring_server_prometheus_image }}"
 
 - name: Close the Prometheus and Grafana ports
   ansible.posix.firewalld:
