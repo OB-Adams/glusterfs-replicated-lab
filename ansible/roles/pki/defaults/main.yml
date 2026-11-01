@@ -1,0 +1,10 @@
+---
+# Where the CA and the host keys and certificates are kept, on the control node.
+pki_dir: "{{ playbook_dir }}/pki"
+# Hosts that get a key and a certificate; each certificate's CN is the host name.
+pki_hosts: "{{ groups['all'] }}"
+pki_ca_name: lab-ca
+pki_ca_key_size: 4096
+pki_ca_days: 3650
+pki_host_key_size: 2048
+pki_host_days: 365

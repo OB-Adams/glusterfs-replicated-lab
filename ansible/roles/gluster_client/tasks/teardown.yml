@@ -1,0 +1,16 @@
+---
+- name: Unmount the volume and remove its fstab entry
+  ansible.posix.mount:
+    path: "{{ gluster_client_mount_point }}"
+    state: absent
+
+- name: Remove the client's Gluster state
+  ansible.builtin.file:
+    path: /var/lib/glusterd
+    state: absent
+
+- name: Remove the client packages and the repository
+  ansible.builtin.dnf:
+    name: "{{ gluster_client_packages + ['glusterfs', gluster_client_repo_package] }}"
+    state: absent
+    autoremove: true

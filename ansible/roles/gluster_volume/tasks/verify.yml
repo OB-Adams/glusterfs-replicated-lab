@@ -1,0 +1,30 @@
+---
+- name: Read pool, volume, brick status and heal state
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - gluster pool list
+    - gluster volume info {{ gluster_volume_name }}
+    - gluster volume status {{ gluster_volume_name }}
+    - gluster volume heal {{ gluster_volume_name }} info summary
+  register: gluster_volume_state
+  changed_when: false
+
+- name: Every server connected, volume started with TLS, every brick online, nothing to heal
+  vars:
+    pool: "{{ gluster_volume_state.results[0].stdout_lines }}"
+    info: "{{ gluster_volume_state.results[1].stdout }}"
+    status: "{{ gluster_volume_state.results[2].stdout_lines }}"
+    heal: "{{ gluster_volume_state.results[3].stdout_lines }}"
+    sets: "{{ gluster_volume_brick_names | length }}"
+    nbricks: "{{ (gluster_volume_brick_names | length) * (gluster_volume_servers | length) }}"
+    shape: "{{ sets ~ ' x ' ~ gluster_volume_replica ~ ' = ' ~ nbricks }}"
+  ansible.builtin.assert:
+    that:
+      - pool | select('search', '\sConnected\s*$') | list | length == gluster_volume_servers | length
+      - "'Status: Started' in info"
+      - "('Number of Bricks: ' ~ shape) in info"
+      - "('auth.ssl-allow: ' ~ (gluster_volume_allowed_hosts | join(','))) in info"
+      - "not gluster_volume_tls or ('client.ssl: on' in info and 'server.ssl: on' in info)"
+      - status | select('match', '^Brick \\S+\\s+\\S+\\s+\\S+\\s+Y\\s+\\d+\\s*$') | list | length == nbricks | int
+      - heal | select('match', '^Total Number of entries: 0$') | list | length == nbricks | int
+    quiet: true

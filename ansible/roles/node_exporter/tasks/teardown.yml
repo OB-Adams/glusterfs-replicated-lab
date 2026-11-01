@@ -1,0 +1,39 @@
+---
+- name: Stop and disable the metrics timer and node_exporter
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop: [gluster-metrics.timer, node_exporter.service]
+  failed_when: false
+
+- name: Remove the exporter, the metrics script, the units and the textfile directory
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /usr/local/bin/node_exporter
+    - /usr/local/bin/gluster-metrics.sh
+    - /etc/systemd/system/node_exporter.service
+    - /etc/systemd/system/gluster-metrics.service
+    - /etc/systemd/system/gluster-metrics.timer
+    - "{{ node_exporter_textfile_dir | dirname }}"
+
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Remove the node_exporter user
+  ansible.builtin.user:
+    name: node_exporter
+    state: absent
+
+- name: Close the exporter port to the Prometheus host
+  ansible.posix.firewalld:
+    rich_rule: >-
+      rule family="ipv4" source address="{{ hostvars[item].ansible_facts.default_ipv4.address }}"
+      port port="{{ node_exporter_port }}" protocol="tcp" accept
+    permanent: true
+    immediate: true
+    state: disabled
+  loop: "{{ node_exporter_allowed_hosts }}"

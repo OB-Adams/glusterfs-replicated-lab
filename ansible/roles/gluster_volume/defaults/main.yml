@@ -1,0 +1,17 @@
+---
+gluster_volume_name: gv0
+gluster_volume_replica: 3
+# Servers in the pool, in order. The role runs on the first; the volume is built
+# brick-major across them, so each brick name forms one replica set.
+gluster_volume_servers: "{{ groups['gluster_servers'] | default([]) }}"
+gluster_volume_brick_root: /data/glusterfs
+gluster_volume_brick_names:
+  - brick1
+# Hosts allowed to use the volume: their addresses (from facts) go into auth.allow and
+# their names into auth.ssl-allow. The servers must be included: their self-heal and
+# rebalance processes are clients of the bricks too.
+gluster_volume_allowed_hosts: "{{ groups['all'] }}"
+# Data-plane TLS (client.ssl, server.ssl) and certificate-name authorization.
+gluster_volume_tls: true
+# Any further volume options, as option: "value". Values are strings.
+gluster_volume_extra_options: {}

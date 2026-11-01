@@ -1,0 +1,14 @@
+---
+monitoring_server_dir: /opt/monitoring
+# The Prometheus and Grafana files live in the repository's monitoring/ directory and are
+# deployed as they are, so the manual setup and this role use the same files.
+monitoring_server_config_src: "{{ playbook_dir }}/../monitoring"
+monitoring_server_prometheus_image: docker.io/prom/prometheus:v2.53.2
+monitoring_server_grafana_image: docker.io/grafana/grafana-oss:11.2.0
+monitoring_server_prometheus_port: 9090
+monitoring_server_grafana_port: 3000
+# Read from the control node's environment at run time; never stored in a file.
+monitoring_server_grafana_admin_password: "{{ lookup('ansible.builtin.env', 'GRAFANA_ADMIN_PASSWORD') }}"
+# What verify expects: scrape targets that are up, and alert rules loaded.
+monitoring_server_expected_targets: 3
+monitoring_server_expected_rules: 5

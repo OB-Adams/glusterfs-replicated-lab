@@ -1,0 +1,101 @@
+---
+# node_exporter with the textfile collector, and the timer that writes Gluster's state
+# into it every 30 seconds. The unit files and the script come from the repository.
+
+- name: Create the node_exporter system user
+  ansible.builtin.user:
+    name: node_exporter
+    system: true
+    shell: /sbin/nologin
+    create_home: false
+
+- name: Read the installed node_exporter version
+  ansible.builtin.command: /usr/local/bin/node_exporter --version
+  register: node_exporter_installed
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+- name: Install node_exporter {{ node_exporter_version }}
+  when: ('version ' ~ node_exporter_version) not in (node_exporter_installed.stdout ~ node_exporter_installed.stderr)
+  vars:
+    node_exporter_arch: "{{ {'aarch64': 'arm64', 'x86_64': 'amd64'}[ansible_facts.architecture] }}"
+    node_exporter_release: "node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}"
+    node_exporter_base_url: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}"
+  block:
+    - name: Download the release, checked against its published checksum
+      ansible.builtin.get_url:
+        url: "{{ node_exporter_base_url }}/{{ node_exporter_release }}.tar.gz"
+        dest: "/tmp/{{ node_exporter_release }}.tar.gz"
+        checksum: "sha256:{{ node_exporter_base_url }}/sha256sums.txt"
+        mode: "0644"
+
+    - name: Unpack it
+      ansible.builtin.unarchive:
+        src: "/tmp/{{ node_exporter_release }}.tar.gz"
+        dest: /tmp
+        remote_src: true
+
+    - name: Install the binary
+      ansible.builtin.copy:
+        src: "/tmp/{{ node_exporter_release }}/node_exporter"
+        dest: /usr/local/bin/node_exporter
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0755"
+      notify: Restart node_exporter
+
+- name: Create the textfile directory
+  ansible.builtin.file:
+    path: "{{ node_exporter_textfile_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the Gluster metrics script
+  ansible.builtin.copy:
+    src: "{{ node_exporter_metrics_script }}"
+    dest: /usr/local/bin/gluster-metrics.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the systemd units
+  ansible.builtin.copy:
+    src: "{{ node_exporter_units_dir }}/{{ item }}"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - node_exporter.service
+    - gluster-metrics.service
+    - gluster-metrics.timer
+  notify:
+    - Reload systemd
+    - Restart node_exporter
+
+- name: Apply unit changes before starting services
+  ansible.builtin.meta: flush_handlers
+
+- name: Start node_exporter and the metrics timer
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - node_exporter.service
+    - gluster-metrics.timer
+
+# The exporter port is open to the Prometheus host only.
+- name: Allow Prometheus to scrape the exporter
+  ansible.posix.firewalld:
+    rich_rule: >-
+      rule family="ipv4" source address="{{ hostvars[item].ansible_facts.default_ipv4.address }}"
+      port port="{{ node_exporter_port }}" protocol="tcp" accept
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: "{{ node_exporter_allowed_hosts }}"

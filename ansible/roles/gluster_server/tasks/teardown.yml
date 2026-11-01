@@ -1,0 +1,95 @@
+---
+# Reverses main.yml: stops Gluster, removes its state, unmounts the bricks, removes the
+# LVM stack and wipes the data disks, then removes the packages. Destroys all brick data.
+
+- name: Stop and disable glusterd
+  ansible.builtin.systemd_service:
+    name: glusterd
+    state: stopped
+    enabled: false
+  failed_when: false
+
+# glusterd does not stop the brick and self-heal processes it started.
+- name: Stop the remaining Gluster processes
+  ansible.builtin.command: pkill -x {{ item }}
+  loop: [glusterfsd, glusterfs]
+  register: gluster_server_pkill
+  changed_when: gluster_server_pkill.rc == 0
+  failed_when: gluster_server_pkill.rc > 1
+
+- name: Remove Gluster's state and logs
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /var/lib/glusterd
+    - /var/log/glusterfs
+
+- name: Close the glusterfs firewall service
+  ansible.posix.firewalld:
+    service: glusterfs
+    permanent: true
+    immediate: true
+    state: disabled
+
+- name: Unmount the bricks and remove their fstab entries
+  ansible.posix.mount:
+    path: "{{ gluster_server_brick_root }}/{{ item.name }}"
+    state: absent
+  loop: "{{ gluster_server_bricks }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Check the data disks are not the system disk
+  ansible.builtin.assert:
+    that: >-
+      ansible_facts.mounts | selectattr('mount', 'equalto', '/') | map(attribute='device')
+      | select('search', '^' ~ item.disk ~ '([0-9]|$)') | list | length == 0
+    fail_msg: "{{ item.disk }} holds the root filesystem; refusing to wipe it"
+    quiet: true
+  loop: "{{ gluster_server_bricks }}"
+  loop_control:
+    label: "{{ item.disk }}"
+
+- name: Remove the volume groups with their thin pools and volumes
+  community.general.lvg:
+    vg: "{{ item.vg }}"
+    state: absent
+    force: true
+  loop: "{{ gluster_server_bricks }}"
+  loop_control:
+    label: "{{ item.vg }}"
+
+- name: Wipe the LVM label and the partition table
+  ansible.builtin.shell: |
+    set -e
+    out=""
+    if [ -b {{ item.disk }}1 ]; then
+      pvremove -ff -y {{ item.disk }}1 >/dev/null 2>&1 || true
+      out="$(wipefs -a {{ item.disk }}1)"
+    fi
+    out="$out$(wipefs -a {{ item.disk }})"
+    partprobe {{ item.disk }} || true
+    echo "$out"
+  register: gluster_server_wipe
+  changed_when: gluster_server_wipe.stdout | length > 0
+  loop: "{{ gluster_server_bricks }}"
+  loop_control:
+    label: "{{ item.disk }}"
+
+- name: Remove the brick directories
+  ansible.builtin.file:
+    path: "{{ gluster_server_brick_root }}"
+    state: absent
+
+- name: Remove the SELinux labelling rule
+  community.general.sefcontext:
+    target: "{{ gluster_server_brick_root }}(/.*)?"
+    setype: glusterd_brick_t
+    state: absent
+
+- name: Remove the Gluster packages and repository
+  ansible.builtin.dnf:
+    name: [glusterfs-server, glusterfs-cli, glusterfs-fuse, glusterfs-client-xlators, glusterfs, "{{ gluster_server_repo_package }}"]
+    state: absent
+    autoremove: true

@@ -1,0 +1,28 @@
+---
+# Base settings every lab VM needs: SELinux enforcing, name resolution between the VMs,
+# time sync and the firewall.
+
+- name: Check SELinux is enforcing
+  ansible.builtin.assert:
+    that: ansible_facts.selinux.status == 'enabled' and ansible_facts.selinux.mode == 'enforcing'
+    fail_msg: "SELinux must be enforcing; the lab does not turn it off"
+    quiet: true
+
+- name: Give every lab VM's name its address in /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^\S+\s+{{ item }}(\s|$)'
+    line: "{{ hostvars[item].ansible_facts.default_ipv4.address }} {{ item }}"
+  loop: "{{ common_hosts_entries }}"
+
+- name: Install the base packages
+  ansible.builtin.dnf:
+    name: "{{ common_packages }}"
+    state: present
+
+- name: Start the base services
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: "{{ common_services }}"

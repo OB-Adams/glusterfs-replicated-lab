@@ -1,0 +1,26 @@
+---
+- name: Read the volume
+  ansible.builtin.command: gluster volume info {{ gluster_volume_name }}
+  register: gluster_volume_info
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+- name: Stop and delete the volume
+  ansible.builtin.command: gluster --mode=script volume {{ item }} {{ gluster_volume_name }}
+  loop: [stop, delete]
+  when: gluster_volume_info.rc == 0
+  changed_when: true
+
+- name: Read the pool
+  ansible.builtin.command: gluster pool list
+  register: gluster_volume_pool
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+- name: Detach the other servers
+  ansible.builtin.command: gluster --mode=script peer detach {{ item }}
+  loop: "{{ gluster_volume_servers[1:] }}"
+  when: item in gluster_volume_pool.stdout
+  changed_when: true

@@ -1,0 +1,53 @@
+---
+# This lab, described once. Each role's inputs and their defaults are in
+# roles/<role>/defaults/main.yml; this file only sets the ones that differ from those
+# defaults, or that several roles must agree on.
+
+# ---------------------------------------------------------------- the lab
+lab_volume: gv0
+lab_brick_root: /data/glusterfs
+
+# One entry per data disk on every server: partition 1, a volume group, a thin pool,
+# a thin volume formatted XFS, and the brick directory <root>/<name>/vol.
+# The volume is built brick-major: brick1 on every server forms replica set 1,
+# brick2 on every server set 2.
+lab_bricks:
+  - name: brick1
+    disk: /dev/vdb
+    vg: vg_gluster
+    pool_size: 9g
+    size: 8g
+  - name: brick2
+    disk: /dev/vdc
+    vg: vg_gluster2
+    pool_size: 9g
+    size: 8g
+
+# The CA and host certificates, on the control node. Git-ignored (*.key, *.pem).
+lab_pki_dir: "{{ playbook_dir }}/pki"
+
+# ---------------------------------------------------------------- role inputs
+pki_dir: "{{ lab_pki_dir }}"
+pki_hosts: "{{ groups['gluster'] }}"
+pki_ca_name: gluster-lab-ca
+
+common_hosts_entries: "{{ groups['gluster'] }}"
+
+gluster_tls_pki_dir: "{{ lab_pki_dir }}"
+gluster_tls_glusterd_hosts: "{{ groups['gluster_servers'] }}"
+
+gluster_server_brick_root: "{{ lab_brick_root }}"
+gluster_server_bricks: "{{ lab_bricks }}"
+
+gluster_volume_name: "{{ lab_volume }}"
+gluster_volume_servers: "{{ groups['gluster_servers'] }}"
+gluster_volume_brick_root: "{{ lab_brick_root }}"
+gluster_volume_brick_names: "{{ lab_bricks | map(attribute='name') | list }}"
+gluster_volume_allowed_hosts: "{{ groups['gluster'] }}"
+
+gluster_client_volume: "{{ lab_volume }}"
+gluster_client_servers: "{{ groups['gluster_servers'] }}"
+
+node_exporter_allowed_hosts: "{{ groups['monitoring'] }}"
+
+monitoring_server_expected_targets: "{{ groups['gluster_servers'] | length }}"

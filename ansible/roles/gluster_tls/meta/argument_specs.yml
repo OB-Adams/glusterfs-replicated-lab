@@ -1,0 +1,17 @@
+---
+argument_specs:
+  main:
+    short_description: Install a host's TLS key, certificate and CA, and turn on management TLS
+    options:
+      gluster_tls_dir:
+        type: path
+        default: /etc/pki/tls
+        description: Directory Gluster reads glusterfs.key, glusterfs.pem and glusterfs.ca from.
+      gluster_tls_pki_dir:
+        type: path
+        required: true
+        description: Control-node directory with ca.pem and a <host>.key and <host>.pem per host.
+      gluster_tls_glusterd_hosts:
+        type: list
+        elements: str
+        description: Hosts on which glusterd is restarted when the TLS files change.

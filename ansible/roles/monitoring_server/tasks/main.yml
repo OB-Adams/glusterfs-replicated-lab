@@ -1,0 +1,124 @@
+---
+# Prometheus and Grafana as rootful Podman containers on the host network, configured
+# from the files in the repository's monitoring/ directory, as in milestone 3b.
+
+- name: Check the Grafana admin password was supplied
+  ansible.builtin.assert:
+    that: monitoring_server_grafana_admin_password | length > 0
+    fail_msg: "Export GRAFANA_ADMIN_PASSWORD on the control node before running the playbook"
+    quiet: true
+
+- name: Install Podman
+  ansible.builtin.dnf:
+    name: podman
+    state: present
+
+- name: Create the configuration directories
+  ansible.builtin.file:
+    path: "{{ monitoring_server_dir }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - prometheus/rules
+    - grafana/provisioning/datasources
+    - grafana/provisioning/dashboards
+    - grafana/dashboards
+
+# Each file is checked with promtool before it replaces the live one: copy writes the new
+# content to a temporary file, runs "validate" on it (%s is that file), and only moves it
+# into place if the check passes. The check container runs without SELinux labelling
+# (label=disable) so that it does not relabel files the running Prometheus container uses.
+- name: Install the alert rules, checked with promtool first
+  ansible.builtin.copy:
+    src: "{{ monitoring_server_config_src }}/prometheus/rules/gluster.yml"
+    dest: "{{ monitoring_server_dir }}/prometheus/rules/gluster.yml"
+    mode: "0644"
+    validate: >-
+      podman run --rm --network none --security-opt label=disable
+      -v %s:/tmp/rules.yml:ro --entrypoint promtool {{ monitoring_server_prometheus_image }}
+      check rules /tmp/rules.yml
+  notify: Restart prometheus
+
+- name: Install the Prometheus configuration, checked with promtool first
+  ansible.builtin.copy:
+    src: "{{ monitoring_server_config_src }}/prometheus/prometheus.yml"
+    dest: "{{ monitoring_server_dir }}/prometheus/prometheus.yml"
+    mode: "0644"
+    validate: >-
+      podman run --rm --network none --security-opt label=disable
+      -v %s:/etc/prometheus/prometheus.yml:ro
+      -v {{ monitoring_server_dir }}/prometheus/rules:/etc/prometheus/rules:ro
+      --entrypoint promtool {{ monitoring_server_prometheus_image }}
+      check config /etc/prometheus/prometheus.yml
+  notify: Restart prometheus
+
+- name: Install the Grafana data source, dashboard provider and dashboard
+  ansible.builtin.copy:
+    src: "{{ monitoring_server_config_src }}/{{ item }}"
+    dest: "{{ monitoring_server_dir }}/{{ item }}"
+    mode: "0644"
+  loop:
+    - grafana/provisioning/datasources/prometheus.yml
+    - grafana/provisioning/dashboards/gluster.yml
+    - grafana/dashboards/gluster-gv0.json
+  notify: Restart grafana
+
+- name: Create the data volumes
+  containers.podman.podman_volume:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - prometheus-data
+    - grafana-data
+
+- name: Run Prometheus
+  containers.podman.podman_container:
+    name: prometheus
+    image: "{{ monitoring_server_prometheus_image }}"
+    state: started
+    network: host
+    restart_policy: always
+    volumes:
+      - "{{ monitoring_server_dir }}/prometheus:/etc/prometheus:Z"
+      - prometheus-data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+
+# No password in the container's environment: GF_SECURITY_ADMIN_PASSWORD is only read
+# when the database is first created, and would sit in the container's configuration.
+# The password is checked and set through Grafana itself below.
+- name: Run Grafana
+  containers.podman.podman_container:
+    name: grafana
+    image: "{{ monitoring_server_grafana_image }}"
+    state: started
+    network: host
+    restart_policy: always
+    volumes:
+      - "{{ monitoring_server_dir }}/grafana/provisioning:/etc/grafana/provisioning:Z"
+      - "{{ monitoring_server_dir }}/grafana/dashboards:/var/lib/grafana/dashboards:Z"
+      - grafana-data:/var/lib/grafana
+
+- name: Apply pending restarts before checking the Grafana login
+  ansible.builtin.meta: flush_handlers
+
+- name: Make sure the Grafana admin password is the intended one
+  ansible.builtin.include_tasks: grafana_password.yml
+  when: not ansible_check_mode
+
+# Starts containers with restart policy "always" at boot.
+- name: Enable podman-restart
+  ansible.builtin.systemd_service:
+    name: podman-restart.service
+    enabled: true
+
+- name: Open the Prometheus and Grafana ports
+  ansible.posix.firewalld:
+    port: "{{ item }}/tcp"
+    permanent: true
+    immediate: true
+    state: enabled
+  loop:
+    - "{{ monitoring_server_prometheus_port }}"
+    - "{{ monitoring_server_grafana_port }}"

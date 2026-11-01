@@ -1,0 +1,10 @@
+---
+- name: Remove the TLS files and secure-access
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ gluster_tls_dir }}/glusterfs.key"
+    - "{{ gluster_tls_dir }}/glusterfs.pem"
+    - "{{ gluster_tls_dir }}/glusterfs.ca"
+    - /var/lib/glusterd/secure-access

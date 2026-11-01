@@ -1,0 +1,10 @@
+---
+gluster_client_repo_package: centos-release-gluster11
+gluster_client_packages:
+  - glusterfs-fuse
+  - fio
+gluster_client_volume: gv0
+# The first server is named in the mount; the others are backup volfile servers, so the
+# mount still succeeds when the first is down at mount time.
+gluster_client_servers: "{{ groups['gluster_servers'] | default([]) }}"
+gluster_client_mount_point: /mnt/gv0

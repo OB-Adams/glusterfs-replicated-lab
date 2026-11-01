@@ -1,0 +1,10 @@
+---
+node_exporter_version: 1.8.2
+node_exporter_port: 9100
+node_exporter_textfile_dir: /var/lib/node_exporter/textfile
+# The metrics script and the unit files live in the repository and are deployed as they are,
+# so the manual setup (monitoring/README.md) and this role use the same files.
+node_exporter_metrics_script: "{{ playbook_dir }}/../scripts/gluster-metrics.sh"
+node_exporter_units_dir: "{{ playbook_dir }}/../monitoring/systemd"
+# Hosts allowed to scrape the exporter port (the Prometheus host).
+node_exporter_allowed_hosts: "{{ groups['monitoring'] | default([]) }}"

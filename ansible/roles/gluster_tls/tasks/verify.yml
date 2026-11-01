@@ -1,0 +1,18 @@
+---
+- name: Check the host certificate against the CA
+  ansible.builtin.command: >-
+    openssl verify -CAfile {{ gluster_tls_dir }}/glusterfs.ca {{ gluster_tls_dir }}/glusterfs.pem
+  register: gluster_tls_verify
+  changed_when: false
+
+- name: Read secure-access
+  ansible.builtin.stat:
+    path: /var/lib/glusterd/secure-access
+  register: gluster_tls_secure_access
+
+- name: The certificate is signed by the lab CA and management TLS is on
+  ansible.builtin.assert:
+    that:
+      - gluster_tls_verify.stdout is search(': OK$')
+      - gluster_tls_secure_access.stat.exists
+    quiet: true

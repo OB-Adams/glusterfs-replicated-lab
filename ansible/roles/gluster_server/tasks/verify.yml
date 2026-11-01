@@ -1,0 +1,35 @@
+---
+- name: Read service state
+  ansible.builtin.service_facts:
+
+- name: Read each brick's mount
+  ansible.builtin.command: findmnt -n -o FSTYPE,SOURCE {{ gluster_server_brick_root }}/{{ item.name }}
+  loop: "{{ gluster_server_bricks }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: gluster_server_mounts
+  changed_when: false
+
+- name: Read each brick directory's SELinux label
+  ansible.builtin.command: ls -Zd {{ gluster_server_brick_root }}/{{ item.name }}/vol
+  loop: "{{ gluster_server_bricks }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: gluster_server_labels
+  changed_when: false
+
+- name: Each brick is XFS on its thin volume and labelled glusterd_brick_t
+  ansible.builtin.assert:
+    that:
+      - item.0.stdout.split()[0] == 'xfs'
+      - item.0.stdout.split()[1] == '/dev/mapper/' ~ item.2.vg ~ '-' ~ item.2.name
+      - "'glusterd_brick_t' in item.1.stdout"
+    quiet: true
+  loop: "{{ gluster_server_mounts.results | zip(gluster_server_labels.results, gluster_server_bricks) | list }}"
+  loop_control:
+    label: "{{ item.2.name }}"
+
+- name: Glusterd is running
+  ansible.builtin.assert:
+    that: ansible_facts.services['glusterd.service'].state == 'running'
+    quiet: true

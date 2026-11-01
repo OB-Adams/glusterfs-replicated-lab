@@ -1,0 +1,18 @@
+---
+argument_specs:
+  main:
+    short_description: Base settings for every lab VM
+    options:
+      common_hosts_entries:
+        type: list
+        elements: str
+        required: true
+        description: Inventory hosts added to /etc/hosts with the address from their facts.
+      common_packages:
+        type: list
+        elements: str
+        description: Packages every VM needs.
+      common_services:
+        type: list
+        elements: str
+        description: Services started and enabled on every VM.

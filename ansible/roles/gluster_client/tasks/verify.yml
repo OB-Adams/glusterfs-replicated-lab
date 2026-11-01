@@ -1,0 +1,10 @@
+---
+- name: Read the mount
+  ansible.builtin.command: findmnt -n -o FSTYPE,SOURCE {{ gluster_client_mount_point }}
+  register: gluster_client_mount
+  changed_when: false
+
+- name: The volume is mounted with the FUSE client
+  ansible.builtin.assert:
+    that: gluster_client_mount.stdout.split() == ['fuse.glusterfs', gluster_client_servers[0] ~ ':/' ~ gluster_client_volume]
+    quiet: true

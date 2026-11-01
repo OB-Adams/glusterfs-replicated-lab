@@ -1,0 +1,40 @@
+---
+argument_specs:
+  main:
+    short_description: Form the trusted pool and create, configure and start a distributed-replicated volume
+    options:
+      gluster_volume_name:
+        type: str
+        default: gv0
+        description: Volume name.
+      gluster_volume_replica:
+        type: int
+        default: 3
+        description: Copies of each file; one brick per server in each replica set.
+      gluster_volume_servers:
+        type: list
+        elements: str
+        required: true
+        description: Servers in the pool, in order. The role must run on the first one.
+      gluster_volume_brick_root:
+        type: path
+        default: /data/glusterfs
+        description: Directory the bricks are mounted under on each server.
+      gluster_volume_brick_names:
+        type: list
+        elements: str
+        required: true
+        description: Brick names; each forms one replica set across the servers.
+      gluster_volume_allowed_hosts:
+        type: list
+        elements: str
+        required: true
+        description: Hosts put on auth.allow (by address) and auth.ssl-allow (by name).
+      gluster_volume_tls:
+        type: bool
+        default: true
+        description: Turn on client.ssl and server.ssl.
+      gluster_volume_extra_options:
+        type: dict
+        default: {}
+        description: Further volume options, as option name to string value.

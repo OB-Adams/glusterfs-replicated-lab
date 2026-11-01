@@ -1,0 +1,60 @@
+---
+# Read-only checks that the lab is in the declared state. Each role's tasks/verify.yml
+# holds the checks for what that role builds. Changes nothing; fails on the first check
+# that does not hold.
+#
+#   ansible-playbook verify.yml
+
+- name: Every VM
+  hosts: gluster
+  tasks:
+    - name: Base settings
+      ansible.builtin.import_role:
+        name: common
+        tasks_from: verify
+
+    - name: TLS files and secure-access
+      ansible.builtin.import_role:
+        name: gluster_tls
+        tasks_from: verify
+
+- name: Storage servers
+  hosts: gluster_servers
+  gather_facts: false
+  tasks:
+    - name: Bricks and glusterd
+      ansible.builtin.import_role:
+        name: gluster_server
+        tasks_from: verify
+
+    - name: Exporter
+      ansible.builtin.import_role:
+        name: node_exporter
+        tasks_from: verify
+
+- name: Pool and volume
+  hosts: gluster_servers[0]
+  gather_facts: false
+  tasks:
+    - name: Pool, volume, bricks and heal state
+      ansible.builtin.import_role:
+        name: gluster_volume
+        tasks_from: verify
+
+- name: Client
+  hosts: gluster_clients
+  gather_facts: false
+  tasks:
+    - name: Mount
+      ansible.builtin.import_role:
+        name: gluster_client
+        tasks_from: verify
+
+- name: Prometheus and Grafana
+  hosts: monitoring
+  gather_facts: false
+  tasks:
+    - name: Targets, rules and Grafana
+      ansible.builtin.import_role:
+        name: monitoring_server
+        tasks_from: verify

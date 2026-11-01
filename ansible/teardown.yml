@@ -1,0 +1,66 @@
+---
+# Removes everything site.yml builds, returning the VMs to the base OS so the lab can be
+# rebuilt from scratch. DESTROYS the volume and every brick's data, and wipes the data disks.
+# Leaves the OS, /etc/hosts, chrony, firewalld, SSH, anything under /root, and the CA on
+# the control node alone. Each role's tasks/teardown.yml reverses what that role builds.
+#
+#   ansible-playbook teardown.yml -e confirm_teardown=gv0
+
+- name: Confirm before destroying anything
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Require confirm_teardown set to the volume name
+      ansible.builtin.assert:
+        that: confirm_teardown | default('') == lab_volume
+        fail_msg: "This destroys {{ lab_volume }} and wipes the data disks. Re-run with -e confirm_teardown={{ lab_volume }}"
+        quiet: true
+
+- name: Prometheus and Grafana
+  hosts: monitoring
+  tasks:
+    - name: Remove the monitoring stack
+      ansible.builtin.import_role:
+        name: monitoring_server
+        tasks_from: teardown
+
+- name: Client
+  hosts: gluster_clients
+  tasks:
+    - name: Unmount and remove the client
+      ansible.builtin.import_role:
+        name: gluster_client
+        tasks_from: teardown
+
+    - name: Remove the client's TLS files
+      ansible.builtin.import_role:
+        name: gluster_tls
+        tasks_from: teardown
+
+- name: Volume and pool
+  hosts: gluster_servers[0]
+  gather_facts: false
+  tasks:
+    - name: Delete the volume and dissolve the pool
+      ansible.builtin.import_role:
+        name: gluster_volume
+        tasks_from: teardown
+
+- name: Storage servers
+  hosts: gluster_servers
+  tasks:
+    - name: Remove the exporter
+      ansible.builtin.import_role:
+        name: node_exporter
+        tasks_from: teardown
+
+    - name: Remove the TLS files
+      ansible.builtin.import_role:
+        name: gluster_tls
+        tasks_from: teardown
+
+    - name: Remove Gluster and wipe the bricks
+      ansible.builtin.import_role:
+        name: gluster_server
+        tasks_from: teardown

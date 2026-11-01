@@ -1,0 +1,6 @@
+---
+# Strictest standard profile. Run from this directory: ansible-lint
+profile: production
+exclude_paths:
+  - pki/
+  - .ansible/

@@ -1,0 +1,106 @@
+---
+# Runs on the first server. Forms the trusted pool, creates the volume, sets its options
+# and starts it. The gluster CLI has no idempotent mode, so every change is preceded by a
+# read of the current state (run even in check mode), and only made when it differs.
+
+- name: Check the role runs on the first server
+  ansible.builtin.assert:
+    that: inventory_hostname == gluster_volume_servers[0]
+    fail_msg: "Run gluster_volume on {{ gluster_volume_servers[0] }} only: pool and volume changes are cluster-wide"
+    quiet: true
+
+- name: Read the trusted pool
+  ansible.builtin.command: gluster pool list
+  register: gluster_volume_pool
+  changed_when: false
+  check_mode: false
+
+- name: Probe the other servers by name
+  ansible.builtin.command: gluster peer probe {{ item }}
+  loop: "{{ gluster_volume_servers[1:] }}"
+  when: item not in gluster_volume_pool.stdout
+  changed_when: true
+
+# The first server probed the others by name, but they only know it by the address it
+# connected from. A probe back by name makes every server know every other one by name.
+- name: Read the pool as the second server sees it
+  ansible.builtin.command: gluster pool list
+  delegate_to: "{{ gluster_volume_servers[1] }}"
+  register: gluster_volume_pool_second
+  changed_when: false
+  check_mode: false
+
+- name: Probe the first server by name from the second
+  ansible.builtin.command: gluster peer probe {{ inventory_hostname }}
+  delegate_to: "{{ gluster_volume_servers[1] }}"
+  when: inventory_hostname not in gluster_volume_pool_second.stdout
+  changed_when: true
+
+- name: Wait until every server is connected
+  ansible.builtin.command: gluster pool list
+  register: gluster_volume_pool_now
+  until: >-
+    gluster_volume_pool_now.stdout_lines | select('search', '\sConnected\s*$') | list | length
+    == gluster_volume_servers | length
+  retries: 20
+  delay: 3
+  changed_when: false
+  check_mode: false
+
+- name: Read the volume
+  ansible.builtin.command: gluster volume info {{ gluster_volume_name }}
+  register: gluster_volume_info
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+- name: Work out the volume options, with auth.allow from the allowed hosts' addresses
+  ansible.builtin.set_fact:
+    gluster_volume_options: >-
+      {{ (gluster_volume_tls | ternary({'client.ssl': 'on', 'server.ssl': 'on'}, {}))
+         | combine({'auth.ssl-allow': gluster_volume_allowed_hosts | join(','),
+                    'auth.allow': gluster_volume_auth_allow})
+         | combine(gluster_volume_extra_options) }}
+  vars:
+    gluster_volume_auth_allow: >-
+      {{ gluster_volume_allowed_hosts | map('extract', hostvars, ['ansible_facts', 'default_ipv4', 'address']) | join(',') }}
+
+# Brick-major order: brick1 on every server is replica set 1, brick2 on every server set 2.
+- name: Create the volume
+  ansible.builtin.command: >-
+    gluster --mode=script volume create {{ gluster_volume_name }} replica {{ gluster_volume_replica }}
+    {% for b in gluster_volume_brick_names %}{% for h in gluster_volume_servers %}{{ h }}:{{ gluster_volume_brick_root }}/{{ b }}/vol {% endfor %}{% endfor %}
+  when: gluster_volume_info.rc != 0
+  register: gluster_volume_create
+  # A newly probed peer can show Connected a moment before it is "Peer in Cluster".
+  until: gluster_volume_create.rc == 0
+  retries: 5
+  delay: 5
+  changed_when: true
+
+- name: Read the current option values
+  ansible.builtin.command: gluster volume get {{ gluster_volume_name }} {{ item.key }}
+  loop: "{{ gluster_volume_options | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: gluster_volume_option_now
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+# The last line of "volume get" is "<option>  <value>", with "(DEFAULT)" after an unset value.
+- name: Set the options that differ
+  ansible.builtin.command: gluster volume set {{ gluster_volume_name }} {{ item.item.key }} {{ item.item.value | quote }}
+  loop: "{{ gluster_volume_option_now.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when: >-
+    item.rc != 0 or
+    (item.stdout_lines | last).split() | length < 2 or
+    (item.stdout_lines | last).split()[1] != (item.item.value | string)
+  changed_when: true
+
+- name: Start the volume
+  ansible.builtin.command: gluster volume start {{ gluster_volume_name }}
+  when: "'Status: Started' not in gluster_volume_info.stdout"
+  changed_when: true

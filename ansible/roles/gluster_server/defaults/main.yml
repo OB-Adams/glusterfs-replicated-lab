@@ -1,0 +1,20 @@
+---
+# Repository package that provides Gluster (CentOS Storage SIG, Gluster 11).
+gluster_server_repo_package: centos-release-gluster11
+gluster_server_packages:
+  - glusterfs-server
+  - lvm2
+  - xfsprogs
+  - parted
+  - attr
+  - policycoreutils-python-utils
+
+gluster_server_brick_root: /data/glusterfs
+# One entry per data disk. Each becomes partition 1, a volume group, a thin pool, a thin
+# volume formatted XFS, and the brick directory <root>/<name>/vol.
+gluster_server_bricks:
+  - name: brick1
+    disk: /dev/vdb
+    vg: vg_gluster
+    pool_size: 9g
+    size: 8g

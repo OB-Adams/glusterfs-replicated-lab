@@ -1,0 +1,26 @@
+---
+argument_specs:
+  main:
+    short_description: A Gluster FUSE client mounting a volume over TLS
+    options:
+      gluster_client_repo_package:
+        type: str
+        default: centos-release-gluster11
+        description: Package that adds the Gluster repository.
+      gluster_client_packages:
+        type: list
+        elements: str
+        description: Client packages.
+      gluster_client_volume:
+        type: str
+        default: gv0
+        description: Volume to mount.
+      gluster_client_servers:
+        type: list
+        elements: str
+        required: true
+        description: Servers to fetch the volfile from, first one first.
+      gluster_client_mount_point:
+        type: path
+        default: /mnt/gv0
+        description: Where the volume is mounted.

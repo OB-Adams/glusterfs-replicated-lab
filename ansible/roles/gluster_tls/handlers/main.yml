@@ -1,0 +1,10 @@
+---
+# glusterd reads its certificates and secure-access only at startup. Handlers run on all
+# servers in the same pass, which matters: a server with TLS cannot talk to one without.
+# Brick processes keep running across a glusterd restart. The client has no glusterd;
+# a running mount keeps its old session until it is remounted.
+- name: Restart glusterd
+  ansible.builtin.systemd_service:
+    name: glusterd
+    state: restarted
+  when: inventory_hostname in gluster_tls_glusterd_hosts

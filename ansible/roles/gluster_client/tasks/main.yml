@@ -1,0 +1,25 @@
+---
+# The client: FUSE client and fio, its own certificate and secure-access, then the mount.
+
+- name: Add the Gluster repository
+  ansible.builtin.dnf:
+    name: "{{ gluster_client_repo_package }}"
+    state: present
+
+- name: Install the FUSE client and fio
+  ansible.builtin.dnf:
+    name: "{{ gluster_client_packages }}"
+    state: present
+
+- name: Install certificates and secure-access
+  ansible.builtin.include_role:
+    name: gluster_tls
+
+# backup-volfile-servers lets the mount succeed when the first server is down at mount time.
+- name: Mount the volume from /etc/fstab
+  ansible.posix.mount:
+    path: "{{ gluster_client_mount_point }}"
+    src: "{{ gluster_client_servers[0] }}:/{{ gluster_client_volume }}"
+    fstype: glusterfs
+    opts: "defaults,_netdev,backup-volfile-servers={{ gluster_client_servers[1:] | join(':') }}"
+    state: mounted

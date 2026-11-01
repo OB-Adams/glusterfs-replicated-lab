@@ -8,7 +8,7 @@ Status values: Planned, In progress, Blocked, Complete. A milestone is marked Co
 | 2 | Brick replacement, expansion and rebalance | Complete |
 | 3 | Security and monitoring | Complete |
 | 4 | Benchmark baseline | Complete |
-| 5 | Ansible automation | Planned |
+| 5 | Ansible automation | In progress |
 | 6 | CephFS phase and comparison | Planned |
 
 ## Milestone 1: replicated cluster and failure drills
@@ -81,11 +81,13 @@ Status values: Planned, In progress, Blocked, Complete. A milestone is marked Co
 
 **Result (2026-10-30).** Met. Six `fio` profiles in [../benchmarks](../benchmarks) ran three times each against the raw XFS filesystem under a brick on `gluster1` and against `gv0` through the FUSE client on `gluster4`, with `O_DIRECT`, `performance.strict-o-direct on` and the page cache dropped before every run. All 36 runs completed without errors and kept 64 requests in flight. Through Gluster, random 4 KiB reads reached 12,260 IOPS and writes 3,278, sequential reads 847 MiB/s and writes 199 MiB/s, and small-file creation 322 files a second; writes cost about four times as much as reads because each goes to three copies, and creating files cost the most. The raw baseline ran largely at the speed of the Mac's memory (18.8 GiB/s sequential writes), so Gluster's figures as a percentage of it (1% to 8%) overstate the cost; the results are recorded as comparisons, with that caveat. The summary script's small-file figure was found to be four times too low and fixed before the write-up. Full write-up in [benchmark.md](benchmark.md).
 
-## Milestone 5: Ansible automation (planned)
+## Milestone 5: Ansible automation
 
 **Goal.** An idempotent role that rebuilds the lab from fresh VMs.
 
 **Acceptance criteria.** Second run reports no changes. The result passes the same verification commands as the manual build.
+
+**Status (2026-11-01).** The playbooks in [../ansible](../ansible) describe the lab as it stands after milestone 4: the pool, the `2 x 3` volume on two LVM thin bricks per server, mutual TLS with a CA created on the control node, `auth.allow`, the client mount, the exporters, and Prometheus and Grafana. There are eight roles; each has defaults, an argument spec, and build, verify and teardown entry points. They pass `ansible-lint` at the `production` profile and a syntax check, which CI runs on every push. Every role's argument spec accepts the inventory's values, and the certificate role changes nothing on a second run. The rebuild procedure (check mode against the hand-built lab, teardown, build, second run, `verify.yml`) is in [../ansible/README.md](../ansible/README.md).
 
 ## Milestone 6: CephFS phase and comparison (planned)
 

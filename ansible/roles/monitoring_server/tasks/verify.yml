@@ -1,0 +1,22 @@
+---
+- name: Read the scrape targets, the alert rules and Grafana's health
+  ansible.builtin.uri:
+    url: "{{ item }}"
+    return_content: true
+  loop:
+    - "http://localhost:{{ monitoring_server_prometheus_port }}/api/v1/targets"
+    - "http://localhost:{{ monitoring_server_prometheus_port }}/api/v1/rules"
+    - "http://localhost:{{ monitoring_server_grafana_port }}/api/health"
+  register: monitoring_server_api
+
+- name: Every target scraped and up, every rule loaded, Grafana healthy
+  vars:
+    monitoring_server_targets: "{{ monitoring_server_api.results[0].json.data.activeTargets }}"
+    monitoring_server_rules: "{{ monitoring_server_api.results[1].json.data.groups | map(attribute='rules') | flatten }}"
+  ansible.builtin.assert:
+    that:
+      - monitoring_server_targets | length == monitoring_server_expected_targets | int
+      - monitoring_server_targets | selectattr('health', 'equalto', 'up') | list | length == monitoring_server_targets | length
+      - monitoring_server_rules | length == monitoring_server_expected_rules | int
+      - monitoring_server_api.results[2].json.database == 'ok'
+    quiet: true

@@ -1,0 +1,7 @@
+---
+# Where this Gluster build reads glusterfs.key, glusterfs.pem and glusterfs.ca (see docs/security.md).
+gluster_tls_dir: /etc/pki/tls
+# Control-node directory holding ca.pem and <host>.key / <host>.pem, as written by the pki role.
+gluster_tls_pki_dir: "{{ playbook_dir }}/pki"
+# Hosts that run glusterd and must restart it when their TLS files change.
+gluster_tls_glusterd_hosts: "{{ groups['gluster_servers'] | default([]) }}"

@@ -1,0 +1,41 @@
+---
+- name: Remove the Prometheus and Grafana containers
+  containers.podman.podman_container:
+    name: "{{ item }}"
+    state: absent
+  loop: [grafana, prometheus]
+
+- name: Remove the data volumes
+  containers.podman.podman_volume:
+    name: "{{ item }}"
+    state: absent
+  loop: [grafana-data, prometheus-data]
+
+- name: Remove the images
+  containers.podman.podman_image:
+    name: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ monitoring_server_grafana_image }}"
+    - "{{ monitoring_server_prometheus_image }}"
+
+- name: Close the Prometheus and Grafana ports
+  ansible.posix.firewalld:
+    port: "{{ item }}/tcp"
+    permanent: true
+    immediate: true
+    state: disabled
+  loop:
+    - "{{ monitoring_server_prometheus_port }}"
+    - "{{ monitoring_server_grafana_port }}"
+
+- name: Remove the monitoring configuration
+  ansible.builtin.file:
+    path: "{{ monitoring_server_dir }}"
+    state: absent
+
+- name: Remove Podman
+  ansible.builtin.dnf:
+    name: podman
+    state: absent
+    autoremove: true

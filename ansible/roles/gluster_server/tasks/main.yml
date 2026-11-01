@@ -1,0 +1,61 @@
+---
+# A storage server: packages, firewall, bricks, TLS, then glusterd.
+# TLS goes in before glusterd first starts, so the pool is formed over TLS from the start.
+
+- name: Add the Gluster repository
+  ansible.builtin.dnf:
+    name: "{{ gluster_server_repo_package }}"
+    state: present
+
+- name: Install the Gluster server and brick tools
+  ansible.builtin.dnf:
+    name: "{{ gluster_server_packages }}"
+    state: present
+
+- name: Open the glusterfs firewall service (24007-24008 and the brick port range)
+  ansible.posix.firewalld:
+    service: glusterfs
+    permanent: true
+    immediate: true
+    state: enabled
+
+- name: Build the bricks
+  ansible.builtin.include_tasks: bricks.yml
+  loop: "{{ gluster_server_bricks }}"
+  loop_control:
+    loop_var: brick
+    label: "{{ brick.name }} on {{ brick.disk }}"
+
+- name: Label the brick tree glusterd_brick_t in the SELinux policy
+  community.general.sefcontext:
+    target: "{{ gluster_server_brick_root }}(/.*)?"
+    setype: glusterd_brick_t
+    state: present
+
+# Only the directories the role creates. Not recursive: Gluster labels what it writes
+# inside a brick itself, and a recursive pass over a full brick is slow.
+- name: Apply the SELinux labels to the brick directories
+  ansible.builtin.command: >-
+    restorecon -v {{ gluster_server_brick_root }}
+    {% for b in gluster_server_bricks %}{{ gluster_server_brick_root }}/{{ b.name }} {{ gluster_server_brick_root }}/{{ b.name }}/vol {% endfor %}
+  register: gluster_server_restorecon
+  changed_when: gluster_server_restorecon.stdout | length > 0
+
+- name: Install certificates and secure-access
+  ansible.builtin.include_role:
+    name: gluster_tls
+
+- name: Start glusterd
+  ansible.builtin.systemd_service:
+    name: glusterd
+    state: started
+    enabled: true
+
+- name: Restart glusterd now if its TLS files changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for glusterd to listen on 24007
+  ansible.builtin.wait_for:
+    port: 24007
+    timeout: 60
+  when: not ansible_check_mode

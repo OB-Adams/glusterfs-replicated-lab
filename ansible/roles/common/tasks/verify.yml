@@ -1,0 +1,12 @@
+---
+- name: Read service state
+  ansible.builtin.service_facts:
+
+- name: SELinux is enforcing and the base services are running
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.selinux.mode == 'enforcing'
+      - common_services | map('regex_replace', '$', '.service')
+        | map('extract', ansible_facts.services) | map(attribute='state')
+        | select('equalto', 'running') | list | length == common_services | length
+    quiet: true

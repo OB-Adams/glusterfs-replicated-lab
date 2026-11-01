@@ -1,0 +1,36 @@
+---
+# Installs this host's key and certificate and the lab CA where this Gluster build reads
+# them, and creates secure-access, which switches the management plane (glusterd on 24007
+# and the client's volfile fetch) to TLS. Included by gluster_server before glusterd starts,
+# and by gluster_client before the mount.
+
+- name: Install the host key, certificate and CA certificate
+  ansible.builtin.copy:
+    src: "{{ gluster_tls_pki_dir }}/{{ item.src }}"
+    dest: "{{ gluster_tls_dir }}/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+    setype: cert_t
+  loop:
+    - { src: "{{ inventory_hostname }}.key", dest: glusterfs.key, mode: "0600" }
+    - { src: "{{ inventory_hostname }}.pem", dest: glusterfs.pem, mode: "0644" }
+    - { src: ca.pem, dest: glusterfs.ca, mode: "0644" }
+  loop_control:
+    label: "{{ item.dest }}"
+  diff: false   # never print key material, even with --diff
+  notify: Restart glusterd
+
+- name: Create /var/lib/glusterd
+  ansible.builtin.file:
+    path: /var/lib/glusterd
+    state: directory
+    mode: "0755"
+
+- name: Turn on management TLS with secure-access
+  ansible.builtin.copy:
+    content: ""
+    dest: /var/lib/glusterd/secure-access
+    force: false
+    mode: "0644"
+  notify: Restart glusterd

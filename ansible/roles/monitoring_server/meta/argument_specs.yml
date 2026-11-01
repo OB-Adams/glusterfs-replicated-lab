@@ -1,0 +1,41 @@
+---
+argument_specs:
+  main:
+    short_description: Prometheus and Grafana in Podman, configured from the repository's monitoring files
+    options:
+      monitoring_server_dir:
+        type: path
+        default: /opt/monitoring
+        description: Directory on the host for the configuration mounted into the containers.
+      monitoring_server_config_src:
+        type: path
+        required: true
+        description: Control-node directory with prometheus/ and grafana/ as in the repository.
+      monitoring_server_prometheus_image:
+        type: str
+        required: true
+        description: Prometheus image, pinned to a version tag.
+      monitoring_server_grafana_image:
+        type: str
+        required: true
+        description: Grafana image, pinned to a version tag.
+      monitoring_server_prometheus_port:
+        type: int
+        default: 9090
+        description: Prometheus port.
+      monitoring_server_grafana_port:
+        type: int
+        default: 3000
+        description: Grafana port.
+      monitoring_server_grafana_admin_password:
+        type: str
+        no_log: true
+        description: Grafana admin password. Defaults to the control node's GRAFANA_ADMIN_PASSWORD.
+      monitoring_server_expected_targets:
+        type: int
+        default: 3
+        description: Number of scrape targets verify expects to be up.
+      monitoring_server_expected_rules:
+        type: int
+        default: 5
+        description: Number of alert rules verify expects to be loaded.

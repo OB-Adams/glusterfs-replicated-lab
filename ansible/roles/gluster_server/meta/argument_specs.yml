@@ -1,0 +1,43 @@
+---
+argument_specs:
+  main:
+    short_description: A Gluster storage server with LVM thin and XFS bricks, TLS and glusterd
+    options:
+      gluster_server_repo_package:
+        type: str
+        default: centos-release-gluster11
+        description: Package that adds the Gluster repository.
+      gluster_server_packages:
+        type: list
+        elements: str
+        description: Gluster server and brick tooling packages.
+      gluster_server_brick_root:
+        type: path
+        default: /data/glusterfs
+        description: Directory the bricks are mounted under.
+      gluster_server_bricks:
+        type: list
+        elements: dict
+        required: true
+        description: One entry per data disk.
+        options:
+          name:
+            type: str
+            required: true
+            description: Brick name; the mount point is <root>/<name> and the brick <root>/<name>/vol.
+          disk:
+            type: path
+            required: true
+            description: Whole data disk, such as /dev/vdb. Partition 1 becomes the LVM physical volume.
+          vg:
+            type: str
+            required: true
+            description: Volume group created on the disk.
+          pool_size:
+            type: str
+            required: true
+            description: Thin pool size, such as 9g.
+          size:
+            type: str
+            required: true
+            description: Thin volume (brick) size, such as 8g. Keep it below pool_size.

@@ -1,0 +1,9 @@
+---
+# Hosts whose names and addresses (from their facts) go into every host's /etc/hosts.
+common_hosts_entries: "{{ groups['all'] }}"
+common_packages:
+  - chrony
+  - firewalld
+common_services:
+  - chronyd
+  - firewalld

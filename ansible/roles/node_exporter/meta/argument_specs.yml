@@ -1,0 +1,30 @@
+---
+argument_specs:
+  main:
+    short_description: node_exporter with the textfile collector and the Gluster metrics timer
+    options:
+      node_exporter_version:
+        type: str
+        default: 1.8.2
+        description: node_exporter release to install.
+      node_exporter_port:
+        type: int
+        default: 9100
+        description: Port node_exporter listens on.
+      node_exporter_textfile_dir:
+        type: path
+        default: /var/lib/node_exporter/textfile
+        description: Directory the textfile collector reads; must match the unit file.
+      node_exporter_metrics_script:
+        type: path
+        required: true
+        description: Control-node path of gluster-metrics.sh.
+      node_exporter_units_dir:
+        type: path
+        required: true
+        description: Control-node directory with node_exporter.service and the gluster-metrics units.
+      node_exporter_allowed_hosts:
+        type: list
+        elements: str
+        required: true
+        description: Hosts allowed through the firewall to the exporter port.

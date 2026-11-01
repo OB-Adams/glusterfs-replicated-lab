@@ -1,6 +1,8 @@
 # glusterfs-replicated-lab
 
-A hands-on GlusterFS lab: a three-node replica 3 volume built from scratch on Linux VMs and taken through nine recorded drills. They cover failure (graceful node loss, hard failure, quorum loss and split-brain), brick rebuild and replacement, expansion to a distributed-replicated volume with rebalancing, mutual TLS with certificate-based client authorisation, and Prometheus and Grafana monitoring with alerts. Every drill has captured evidence and operational notes. A `fio` benchmark baseline, with the job files kept in the repository, measures the volume against the raw filesystem under it.
+[![Ansible CI](https://github.com/OB-Adams/glusterfs-replicated-lab/actions/workflows/ansible-ci.yml/badge.svg)](https://github.com/OB-Adams/glusterfs-replicated-lab/actions/workflows/ansible-ci.yml)
+
+A hands-on GlusterFS lab: a three-node replica 3 volume built from scratch on Linux VMs and taken through nine recorded drills. They cover failure (graceful node loss, hard failure, quorum loss and split-brain), brick rebuild and replacement, expansion to a distributed-replicated volume with rebalancing, mutual TLS with certificate-based client authorisation, and Prometheus and Grafana monitoring with alerts. Every drill has captured evidence and operational notes. A `fio` benchmark baseline, with the job files kept in the repository, measures the volume against the raw filesystem under it. Ansible playbooks describe the whole lab as code and are checked by CI on every push.
 
 This is phase 1 of a storage study. Phase 2 will rebuild the same VMs as a CephFS cluster and compare the two systems under the same tests.
 
@@ -15,9 +17,9 @@ This is phase 1 of a storage study. Phase 2 will rebuild the same VMs as a CephF
 | Milestone 3a: `auth.allow` and mutual TLS | Complete |
 | Milestone 3b: monitoring and alerts | Complete |
 | Milestone 4: `fio` benchmark baseline | Complete |
+| Milestone 5: Ansible automation | In progress ([ansible/](ansible)) |
 | Raw evidence (command output and log excerpts) | Added in [docs/evidence](docs/evidence) |
 | Screenshots | Added in [screenshots/](screenshots) (see [Screenshots and evidence](#screenshots-and-evidence)) |
-| Ansible automation of the build | Planned |
 | CephFS phase and comparison | Planned |
 
 The full tracker is in [docs/milestones.md](docs/milestones.md). Anything not listed as complete is not implemented.
@@ -67,6 +69,7 @@ Upstream GlusterFS development has slowed and Red Hat's commercial Gluster Stora
 - Access control and encryption: client addresses restricted with `auth.allow`, and mutual TLS with a lab certificate authority on both the management and data planes, with clients authorised by certificate name.
 - Monitoring: brick, heal and peer metrics from each server through `node_exporter`, Prometheus and Grafana on the client VM with a provisioned dashboard, and five alert rules, two of them exercised by crashing a brick.
 - A benchmark baseline: six `fio` profiles (sequential, random 4 KiB, mixed, small files) run three times each through the client and on the raw filesystem under a brick, with a runner and a summary script that phase 2 reuses unchanged.
+- Ansible playbooks in [ansible/](ansible) that describe the whole lab: pool, `2 x 3` volume, bricks, TLS with a CA generated on the control node, client, exporters, and Prometheus and Grafana. They include read-only verification and a guarded teardown, and are checked by `ansible-lint` and a syntax check in CI.
 - Helper scripts for health checks, latency-measuring writers and brick comparison.
 
 ## Architecture
@@ -118,6 +121,22 @@ glusterfs-replicated-lab/
 ├── README.md
 ├── LICENSE
 ├── .gitignore
+├── .github/workflows/
+│   └── ansible-ci.yml         lint and syntax check of ansible/ on every push
+├── ansible/
+│   ├── README.md
+│   ├── ansible.cfg
+│   ├── .ansible-lint
+│   ├── requirements.yml
+│   ├── inventory/
+│   │   ├── hosts.yml
+│   │   └── group_vars/all.yml
+│   ├── site.yml               build, or converge to the declared state
+│   ├── verify.yml             read-only checks
+│   ├── teardown.yml           guarded removal of everything site.yml builds
+│   └── roles/                 pki, common, gluster_server, gluster_tls, gluster_volume,
+│                              gluster_client, node_exporter, monitoring_server
+│                              (each with defaults/, meta/argument_specs.yml, tasks/, handlers/)
 ├── benchmarks/
 │   ├── README.md
 │   ├── run-bench.sh
@@ -300,6 +319,8 @@ The complete step-by-step procedure with the reasoning for each step is in [docs
 4. From `gluster1`: `gluster peer probe`, then probe `gluster1` back from another node by name.
 5. Create and start the replica 3 volume `gv0`.
 6. On the client: install `glusterfs-fuse` and mount with `backup-volfile-servers`.
+
+The same build is written as Ansible playbooks in [ansible/](ansible); see [ansible/README.md](ansible/README.md).
 
 ## Verification and testing
 
@@ -613,13 +634,13 @@ Raw command output and log excerpts from the drills are in [docs/evidence](docs/
 - Each timing measurement in the drills is a single run. They show the effect, not a statistical result.
 - In drill 2, the observed stalls were longer than the configured `network.ping-timeout`. The cause is not established.
 - In drill 3, the documentation describes loss of client quorum as making the replica set read-only. On the tested version the mount became unusable for reads as well. The exact log lines are recorded and the version-specific behaviour has not been investigated further.
-- No automation yet.
+- Ansible connects as `root`, as the lab always has. A dedicated user with `become` is the better practice.
 - Alerts are visible in Prometheus and Grafana but are not delivered anywhere: there is no Alertmanager.
 - Only one OS and one Gluster version were tested.
 
 ## Future improvements
 
-1. Ansible role that rebuilds the whole lab idempotently.
+1. Ansible: a dedicated non-root user with `become`, and Molecule tests for the roles.
 2. Phase 2: CephFS on the same VMs, the same failure drills, the same `fio` profiles, and a written comparison.
 3. The Gluster benchmark repeated with TLS off, to measure what encryption costs.
 
@@ -635,4 +656,4 @@ Raw command output and log excerpts from the drills are in [docs/evidence](docs/
 
 ## TL;DR
 
-Three VMs form a GlusterFS volume (`gv0`) on LVM thin and XFS bricks, replica 3 and later expanded to 2 x 3, mounted from a fourth VM with the FUSE client. Nine drills covered failure, recovery, brick replacement, expansion, mutual TLS and alerting, and a `fio` baseline measured the volume against the raw filesystem under it; the results are in [Key results](#key-results) and the evidence in `docs/evidence`. Not done yet: Ansible automation and the CephFS comparison.
+Three VMs form a GlusterFS volume (`gv0`) on LVM thin and XFS bricks, replica 3 and later expanded to 2 x 3, mounted from a fourth VM with the FUSE client. Nine drills covered failure, recovery, brick replacement, expansion, mutual TLS and alerting, and a `fio` baseline measured the volume against the raw filesystem under it; the results are in [Key results](#key-results) and the evidence in `docs/evidence`. Ansible playbooks describe the same lab as code and are lint- and syntax-checked in CI. Not done yet: the CephFS comparison.

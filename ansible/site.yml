@@ -1,0 +1,53 @@
+---
+# Builds the whole lab, or brings it back to the declared state. Safe to run again:
+# a second run against a built lab reports no changes.
+#
+#   export GRAFANA_ADMIN_PASSWORD     (read -rs, never written to a file)
+#   ansible-playbook site.yml
+
+- name: Lab certificate authority and host certificates (control node)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tags: [pki]
+  roles:
+    - pki
+
+- name: Base settings on every VM
+  hosts: gluster
+  tags: [common]
+  roles:
+    - common
+
+- name: Storage servers
+  hosts: gluster_servers
+  tags: [servers]
+  roles:
+    - gluster_server
+
+- name: Trusted pool and volume
+  hosts: gluster_servers[0]
+  gather_facts: false
+  tags: [volume]
+  roles:
+    - gluster_volume
+
+- name: Client
+  hosts: gluster_clients
+  tags: [client]
+  roles:
+    - gluster_client
+
+- name: Exporters on the servers
+  hosts: gluster_servers
+  gather_facts: false
+  tags: [monitoring]
+  roles:
+    - node_exporter
+
+- name: Prometheus and Grafana
+  hosts: monitoring
+  gather_facts: false
+  tags: [monitoring]
+  roles:
+    - monitoring_server

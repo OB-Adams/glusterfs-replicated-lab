@@ -1,0 +1,7 @@
+---
+- name: The exporter serves the Gluster metrics
+  ansible.builtin.uri:
+    url: "http://localhost:{{ node_exporter_port }}/metrics"
+    return_content: true
+  register: node_exporter_metrics
+  failed_when: "'gluster_brick_up{' not in node_exporter_metrics.content"

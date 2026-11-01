@@ -1,0 +1,56 @@
+---
+# One brick: partition, volume group, thin pool, thin volume, XFS, mount, vol directory.
+# Every step checks the current state first, so an existing brick is left as it is.
+
+- name: "Partition the disk if it has no partition 1: {{ brick.disk }}"
+  community.general.parted:
+    device: "{{ brick.disk }}"
+    number: 1
+    label: gpt
+    name: "{{ brick.name }}"
+    flags: [lvm]
+    state: present
+  # Never relabel a disk that already has a partition: parted would destroy it.
+  when: (brick.disk | basename) ~ '1' not in (ansible_facts.devices[brick.disk | basename].partitions | default({}))
+
+- name: "Create the volume group {{ brick.vg }}"
+  community.general.lvg:
+    vg: "{{ brick.vg }}"
+    pvs: "{{ brick.disk }}1"
+
+- name: "Create the thin pool in {{ brick.vg }}"
+  community.general.lvol:
+    vg: "{{ brick.vg }}"
+    thinpool: thinpool
+    size: "{{ brick.pool_size }}"
+    shrink: false
+
+- name: "Create the thin volume {{ brick.name }}"
+  community.general.lvol:
+    vg: "{{ brick.vg }}"
+    lv: "{{ brick.name }}"
+    thinpool: thinpool
+    size: "{{ brick.size }}"
+    shrink: false
+
+- name: "Format XFS with 512-byte inodes: {{ brick.name }}"
+  community.general.filesystem:
+    dev: "/dev/{{ brick.vg }}/{{ brick.name }}"
+    fstype: xfs
+    opts: -i size=512
+
+- name: "Mount from /etc/fstab: {{ brick.name }}"
+  ansible.posix.mount:
+    path: "{{ gluster_server_brick_root }}/{{ brick.name }}"
+    src: "/dev/{{ brick.vg }}/{{ brick.name }}"
+    fstype: xfs
+    opts: defaults,noatime
+    state: mounted
+
+# The brick is a subdirectory of the mount: if the filesystem is ever missing,
+# the directory is missing too and Gluster refuses to start the brick.
+- name: "Create the brick directory vol in {{ brick.name }}"
+  ansible.builtin.file:
+    path: "{{ gluster_server_brick_root }}/{{ brick.name }}/vol"
+    state: directory
+    mode: "0755"
