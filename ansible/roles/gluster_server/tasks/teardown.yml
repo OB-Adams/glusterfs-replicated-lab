@@ -17,6 +17,19 @@
   changed_when: gluster_server_pkill.rc == 0
   failed_when: gluster_server_pkill.rc > 1
 
+# The brick processes exit a moment after the signal, and hold their brick filesystems
+# open until they do; unmounting before then fails with "target is busy".
+# Skipped in check mode: nothing was signalled, so the processes are still running.
+- name: Wait for the brick processes to exit
+  ansible.builtin.command: pgrep -x glusterfsd
+  register: gluster_server_pgrep
+  until: gluster_server_pgrep.rc == 1
+  retries: 15
+  delay: 2
+  changed_when: false
+  failed_when: gluster_server_pgrep.rc > 1
+  when: not ansible_check_mode
+
 - name: Remove Gluster's state and logs
   ansible.builtin.file:
     path: "{{ item }}"
