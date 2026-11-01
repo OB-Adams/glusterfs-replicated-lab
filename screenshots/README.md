@@ -69,8 +69,9 @@ This folder holds screenshots of real terminal output from the lab. Each one is 
 | `46-bench-raw-run.png` | gluster1 | `./benchmarks/run-bench.sh raw-xfs /data/glusterfs/brick1/fio-baseline 3` | The raw baseline's 18 runs and the `done:` line |
 | `47-bench-gluster-run.png` | gluster4 | `./benchmarks/run-bench.sh gluster-fuse /mnt/gv0/bench 3` | The Gluster target's 18 runs and the `done:` line |
 | `48-bench-results.png` | Mac | `python3 benchmarks/summarize.py ~/Downloads/benchmark/results \| tee ~/Downloads/benchmark/results.md` | The median table for both targets and the percentage table |
+| `49-teardown-run.png` | Mac | `ansible-playbook teardown.yml -e confirm_teardown=gv0`, from `ansible/` | The end of the teardown: the brick volume groups removed, the disks wiped, the packages removed, and the `PLAY RECAP` with `failed=0` on every host |
 
-The procedures are in [../docs/failure-drills.md](../docs/failure-drills.md) for drills 1 to 4, [../docs/brick-replacement.md](../docs/brick-replacement.md) for drills 5 and 6, [../docs/expansion.md](../docs/expansion.md) for drill 7, [../docs/security.md](../docs/security.md) for drill 8, [../docs/monitoring.md](../docs/monitoring.md) for drill 9, and [../docs/benchmark.md](../docs/benchmark.md) for the benchmark.
+The procedures are in [../docs/failure-drills.md](../docs/failure-drills.md) for drills 1 to 4, [../docs/brick-replacement.md](../docs/brick-replacement.md) for drills 5 and 6, [../docs/expansion.md](../docs/expansion.md) for drill 7, [../docs/security.md](../docs/security.md) for drill 8, [../docs/monitoring.md](../docs/monitoring.md) for drill 9, [../docs/benchmark.md](../docs/benchmark.md) for the benchmark, and [../docs/teardown.md](../docs/teardown.md) for removing Gluster.
 
 ## Adding another screenshot
 

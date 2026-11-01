@@ -97,9 +97,11 @@ Status values: Planned, In progress, Blocked, Complete. A milestone is marked Co
 
 | Step | Description | Status |
 |---|---|---|
-| 6a | Remove Gluster from all four VMs with [../ansible/teardown.yml](../ansible/teardown.yml) and wipe the data disks; raise the servers' memory to 8 GB for Ceph | Planned |
+| 6a | Remove Gluster from all four VMs with [../ansible/teardown.yml](../ansible/teardown.yml) and wipe the data disks; raise the servers' memory to 8 GB for Ceph | Complete |
 | 6b | Deploy Ceph with cephadm: monitors and managers, one OSD per data disk, CephFS, and the client mount | Planned |
 | 6c | Failure drills on Ceph, matching the Gluster drills | Planned |
 | 6d | Security and monitoring on Ceph | Planned |
 | 6e | The `fio` profiles against CephFS, compared with `gluster-fuse` | Planned |
 | 6f | The comparison document | Planned |
+
+**6a result (2026-11-01).** Gluster removed. `teardown.yml` ran from the Mac and removed the monitoring stack and the client, deleted `gv0` and dissolved the pool, then removed the exporters, TLS files, Gluster state, brick mounts, volume groups and packages from the servers and wiped the partition tables on `/dev/vdb` and `/dev/vdc`. The final run reported `failed=0` and `unreachable=0` on every host, and the servers' data disks were left with no partitions, filesystem or LVM label. The check-mode runs found a wait loop that could not work in check mode, and the first real run stopped on a stray directory under the client's mount point; both were fixed in the playbook, which can now be re-run after a partial run. The three servers were then raised to 8 GB of memory for Ceph; `gluster1` reports 7.4Gi total. Full write-up in [teardown.md](teardown.md).

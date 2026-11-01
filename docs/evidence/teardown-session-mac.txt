@@ -1,0 +1,964 @@
+# Milestone 6a: removing Gluster, session log from the Mac (the Ansible control node)
+# Captured 2026-11-01 with script(1) on macOS, from ansible/ in the repository. No private addresses appear in it.
+# Cleaned for reading: terminal control codes and the shell prompt's decoration removed; "$ " marks a typed command.
+# Output is unchanged. Only the five playbook runs are kept; the git commands between them, which committed the
+# fixes described below, and the scp of the VM recordings are left out.
+#
+# Run 1 (check mode) failed on the servers: the new "Wait for the brick processes to exit" task looped in check mode,
+#   where its command is never run. Fixed by skipping that task in check mode (commit 5b9ddb9).
+# Run 2 (check mode) was interrupted by hand while it showed the same loop, before the fix was in place.
+# Run 3 (check mode) completed with failed=0 on every host.
+# Run 4 (the real teardown) removed the monitoring stack from gluster4, then failed on the client mount: the mount
+#   module's state=absent tries to delete /mnt/gv0, which held a stray directory on gluster4's own disk. The servers
+#   were not touched. Fixed by unmounting and removing only the fstab entry, and by skipping the Podman tasks once
+#   Podman is gone, so the teardown can be run again (commit cdf3e14). The stray directory was removed by hand.
+# Run 5 (the real teardown, again) completed with failed=0 on every host (screenshot 49).
+#
+
+# ---------------------------------------------------------------- run 1: check mode
+$ ansible-playbook teardown.yml --check -e confirm_teardown=gv0
+
+PLAY [Confirm before destroying anything] ************************************************************************************************************************
+
+TASK [Require confirm_teardown set to the volume name] ***********************************************************************************************************
+ok: [localhost]
+
+PLAY [Prometheus and Grafana] ************************************************************************************************************************************
+
+TASK [Gathering Facts] *******************************************************************************************************************************************
+ok: [gluster4]
+
+TASK [monitoring_server : Remove the Prometheus and Grafana containers] ******************************************************************************************
+changed: [gluster4] => (item=grafana)
+changed: [gluster4] => (item=prometheus)
+
+TASK [monitoring_server : Remove the data volumes] ***************************************************************************************************************
+skipping: [gluster4] => (item=grafana-data)
+skipping: [gluster4] => (item=prometheus-data)
+skipping: [gluster4]
+
+TASK [monitoring_server : Remove the images] *********************************************************************************************************************
+changed: [gluster4] => (item=docker.io/grafana/grafana-oss:11.2.0)
+changed: [gluster4] => (item=docker.io/prom/prometheus:v2.53.2)
+
+TASK [monitoring_server : Close the Prometheus and Grafana ports] ************************************************************************************************
+changed: [gluster4] => (item=9090)
+changed: [gluster4] => (item=3000)
+
+TASK [monitoring_server : Remove the monitoring configuration] ***************************************************************************************************
+changed: [gluster4]
+
+TASK [monitoring_server : Remove Podman] *************************************************************************************************************************
+changed: [gluster4]
+
+PLAY [Client] ****************************************************************************************************************************************************
+
+TASK [Gathering Facts] *******************************************************************************************************************************************
+ok: [gluster4]
+
+TASK [gluster_client : Unmount the volume and remove its fstab entry] ********************************************************************************************
+changed: [gluster4]
+
+TASK [gluster_client : Remove the client's Gluster state] ********************************************************************************************************
+changed: [gluster4]
+
+TASK [gluster_client : Remove the client packages and the repository] ********************************************************************************************
+changed: [gluster4]
+
+TASK [gluster_tls : Remove the TLS files and secure-access] ******************************************************************************************************
+changed: [gluster4] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster4] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster4] => (item=/etc/pki/tls/glusterfs.ca)
+changed: [gluster4] => (item=/var/lib/glusterd/secure-access)
+
+PLAY [Volume and pool] *******************************************************************************************************************************************
+
+TASK [gluster_volume : Read the volume] **************************************************************************************************************************
+ok: [gluster1]
+
+TASK [gluster_volume : Stop and delete the volume] ***************************************************************************************************************
+skipping: [gluster1] => (item=stop)
+skipping: [gluster1] => (item=delete)
+skipping: [gluster1]
+
+TASK [gluster_volume : Read the pool] ****************************************************************************************************************************
+ok: [gluster1]
+
+TASK [gluster_volume : Detach the other servers] *****************************************************************************************************************
+skipping: [gluster1] => (item=gluster2)
+skipping: [gluster1] => (item=gluster3)
+skipping: [gluster1]
+
+PLAY [Storage servers] *******************************************************************************************************************************************
+
+TASK [Gathering Facts] *******************************************************************************************************************************************
+ok: [gluster1]
+ok: [gluster2]
+ok: [gluster3]
+
+TASK [node_exporter : Stop and disable the metrics timer and node_exporter] **************************************************************************************
+changed: [gluster1] => (item=gluster-metrics.timer)
+changed: [gluster3] => (item=gluster-metrics.timer)
+changed: [gluster2] => (item=gluster-metrics.timer)
+changed: [gluster1] => (item=node_exporter.service)
+changed: [gluster3] => (item=node_exporter.service)
+changed: [gluster2] => (item=node_exporter.service)
+
+TASK [node_exporter : Remove the exporter, the metrics script, the units and the textfile directory] *************************************************************
+changed: [gluster1] => (item=/usr/local/bin/node_exporter)
+changed: [gluster2] => (item=/usr/local/bin/node_exporter)
+changed: [gluster3] => (item=/usr/local/bin/node_exporter)
+changed: [gluster1] => (item=/usr/local/bin/gluster-metrics.sh)
+changed: [gluster2] => (item=/usr/local/bin/gluster-metrics.sh)
+changed: [gluster3] => (item=/usr/local/bin/gluster-metrics.sh)
+changed: [gluster1] => (item=/etc/systemd/system/node_exporter.service)
+changed: [gluster2] => (item=/etc/systemd/system/node_exporter.service)
+changed: [gluster3] => (item=/etc/systemd/system/node_exporter.service)
+changed: [gluster1] => (item=/etc/systemd/system/gluster-metrics.service)
+changed: [gluster3] => (item=/etc/systemd/system/gluster-metrics.service)
+changed: [gluster2] => (item=/etc/systemd/system/gluster-metrics.service)
+changed: [gluster1] => (item=/etc/systemd/system/gluster-metrics.timer)
+changed: [gluster3] => (item=/etc/systemd/system/gluster-metrics.timer)
+changed: [gluster2] => (item=/etc/systemd/system/gluster-metrics.timer)
+changed: [gluster1] => (item=/var/lib/node_exporter)
+changed: [gluster3] => (item=/var/lib/node_exporter)
+changed: [gluster2] => (item=/var/lib/node_exporter)
+
+TASK [node_exporter : Reload systemd] ****************************************************************************************************************************
+ok: [gluster1]
+ok: [gluster2]
+ok: [gluster3]
+
+TASK [node_exporter : Remove the node_exporter user] *************************************************************************************************************
+changed: [gluster1]
+changed: [gluster2]
+changed: [gluster3]
+
+TASK [node_exporter : Close the exporter port to the Prometheus host] ********************************************************************************************
+changed: [gluster1] => (item=gluster4)
+changed: [gluster2] => (item=gluster4)
+changed: [gluster3] => (item=gluster4)
+
+TASK [gluster_tls : Remove the TLS files and secure-access] ******************************************************************************************************
+changed: [gluster1] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster2] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster3] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster1] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster2] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster3] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster1] => (item=/etc/pki/tls/glusterfs.ca)
+changed: [gluster2] => (item=/etc/pki/tls/glusterfs.ca)
+changed: [gluster3] => (item=/etc/pki/tls/glusterfs.ca)
+changed: [gluster1] => (item=/var/lib/glusterd/secure-access)
+changed: [gluster2] => (item=/var/lib/glusterd/secure-access)
+changed: [gluster3] => (item=/var/lib/glusterd/secure-access)
+
+TASK [gluster_server : Stop and disable glusterd] ****************************************************************************************************************
+changed: [gluster1]
+changed: [gluster2]
+changed: [gluster3]
+
+TASK [gluster_server : Stop the remaining Gluster processes] *****************************************************************************************************
+skipping: [gluster1] => (item=glusterfsd)
+skipping: [gluster2] => (item=glusterfsd)
+skipping: [gluster3] => (item=glusterfsd)
+skipping: [gluster2] => (item=glusterfs)
+skipping: [gluster1] => (item=glusterfs)
+skipping: [gluster3] => (item=glusterfs)
+skipping: [gluster2]
+skipping: [gluster1]
+skipping: [gluster3]
+
+TASK [gluster_server : Wait for the brick processes to exit] *****************************************************************************************************
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (14 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (14 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (14 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (13 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (13 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (13 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (12 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (12 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (12 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (11 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (11 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (11 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (10 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (10 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (10 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (9 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (9 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (9 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (8 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (8 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (8 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (7 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (7 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (7 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (6 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (6 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (6 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (5 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (5 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (5 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (4 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (4 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (4 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (3 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (3 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (3 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (2 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (2 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (2 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (1 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (1 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (1 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (0 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (0 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (0 retries left).
+fatal: [gluster1]: FAILED! =>
+    attempts: 15
+    changed: false
+    cmd:
+    - pgrep
+    - -x
+    - glusterfsd
+    delta: null
+    end: null
+    msg: Command would have run if not in check mode
+    rc: 0
+    start: null
+    stderr: ''
+    stderr_lines: <omitted>
+    stdout: ''
+    stdout_lines: <omitted>
+fatal: [gluster2]: FAILED! =>
+    attempts: 15
+    changed: false
+    cmd:
+    - pgrep
+    - -x
+    - glusterfsd
+    delta: null
+    end: null
+    msg: Command would have run if not in check mode
+    rc: 0
+    start: null
+    stderr: ''
+    stderr_lines: <omitted>
+    stdout: ''
+    stdout_lines: <omitted>
+fatal: [gluster3]: FAILED! =>
+    attempts: 15
+    changed: false
+    cmd:
+    - pgrep
+    - -x
+    - glusterfsd
+    delta: null
+    end: null
+    msg: Command would have run if not in check mode
+    rc: 0
+    start: null
+    stderr: ''
+    stderr_lines: <omitted>
+    stdout: ''
+    stdout_lines: <omitted>
+
+PLAY RECAP *******************************************************************************************************************************************************
+gluster1                   : ok=10   changed=6    unreachable=0    failed=1    skipped=3    rescued=0    ignored=0
+gluster2                   : ok=8    changed=6    unreachable=0    failed=1    skipped=1    rescued=0    ignored=0
+gluster3                   : ok=8    changed=6    unreachable=0    failed=1    skipped=1    rescued=0    ignored=0
+gluster4                   : ok=11   changed=9    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
+# ---------------------------------------------------------------- run 2: check mode, interrupted
+$ ansible-playbook teardown.yml --check -e confirm_teardown=gv0
+
+PLAY [Confirm before destroying anything] ************************************************************************************************************************
+
+TASK [Require confirm_teardown set to the volume name] ***********************************************************************************************************
+ok: [localhost]
+
+PLAY [Prometheus and Grafana] ************************************************************************************************************************************
+
+TASK [Gathering Facts] *******************************************************************************************************************************************
+ok: [gluster4]
+
+TASK [monitoring_server : Remove the Prometheus and Grafana containers] ******************************************************************************************
+changed: [gluster4] => (item=grafana)
+changed: [gluster4] => (item=prometheus)
+
+TASK [monitoring_server : Remove the data volumes] ***************************************************************************************************************
+skipping: [gluster4] => (item=grafana-data)
+skipping: [gluster4] => (item=prometheus-data)
+skipping: [gluster4]
+
+TASK [monitoring_server : Remove the images] *********************************************************************************************************************
+changed: [gluster4] => (item=docker.io/grafana/grafana-oss:11.2.0)
+changed: [gluster4] => (item=docker.io/prom/prometheus:v2.53.2)
+
+TASK [monitoring_server : Close the Prometheus and Grafana ports] ************************************************************************************************
+changed: [gluster4] => (item=9090)
+changed: [gluster4] => (item=3000)
+
+TASK [monitoring_server : Remove the monitoring configuration] ***************************************************************************************************
+changed: [gluster4]
+
+TASK [monitoring_server : Remove Podman] *************************************************************************************************************************
+changed: [gluster4]
+
+PLAY [Client] ****************************************************************************************************************************************************
+
+TASK [Gathering Facts] *******************************************************************************************************************************************
+ok: [gluster4]
+
+TASK [gluster_client : Unmount the volume and remove its fstab entry] ********************************************************************************************
+changed: [gluster4]
+
+TASK [gluster_client : Remove the client's Gluster state] ********************************************************************************************************
+changed: [gluster4]
+
+TASK [gluster_client : Remove the client packages and the repository] ********************************************************************************************
+changed: [gluster4]
+
+TASK [gluster_tls : Remove the TLS files and secure-access] ******************************************************************************************************
+changed: [gluster4] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster4] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster4] => (item=/etc/pki/tls/glusterfs.ca)
+changed: [gluster4] => (item=/var/lib/glusterd/secure-access)
+
+PLAY [Volume and pool] *******************************************************************************************************************************************
+
+TASK [gluster_volume : Read the volume] **************************************************************************************************************************
+ok: [gluster1]
+
+TASK [gluster_volume : Stop and delete the volume] ***************************************************************************************************************
+skipping: [gluster1] => (item=stop)
+skipping: [gluster1] => (item=delete)
+skipping: [gluster1]
+
+TASK [gluster_volume : Read the pool] ****************************************************************************************************************************
+ok: [gluster1]
+
+TASK [gluster_volume : Detach the other servers] *****************************************************************************************************************
+skipping: [gluster1] => (item=gluster2)
+skipping: [gluster1] => (item=gluster3)
+skipping: [gluster1]
+
+PLAY [Storage servers] *******************************************************************************************************************************************
+
+TASK [Gathering Facts] *******************************************************************************************************************************************
+ok: [gluster1]
+ok: [gluster2]
+ok: [gluster3]
+
+TASK [node_exporter : Stop and disable the metrics timer and node_exporter] **************************************************************************************
+changed: [gluster2] => (item=gluster-metrics.timer)
+changed: [gluster3] => (item=gluster-metrics.timer)
+changed: [gluster1] => (item=gluster-metrics.timer)
+changed: [gluster1] => (item=node_exporter.service)
+changed: [gluster3] => (item=node_exporter.service)
+changed: [gluster2] => (item=node_exporter.service)
+
+TASK [node_exporter : Remove the exporter, the metrics script, the units and the textfile directory] *************************************************************
+changed: [gluster1] => (item=/usr/local/bin/node_exporter)
+changed: [gluster2] => (item=/usr/local/bin/node_exporter)
+changed: [gluster3] => (item=/usr/local/bin/node_exporter)
+changed: [gluster1] => (item=/usr/local/bin/gluster-metrics.sh)
+changed: [gluster2] => (item=/usr/local/bin/gluster-metrics.sh)
+changed: [gluster3] => (item=/usr/local/bin/gluster-metrics.sh)
+changed: [gluster1] => (item=/etc/systemd/system/node_exporter.service)
+changed: [gluster3] => (item=/etc/systemd/system/node_exporter.service)
+changed: [gluster2] => (item=/etc/systemd/system/node_exporter.service)
+changed: [gluster3] => (item=/etc/systemd/system/gluster-metrics.service)
+changed: [gluster1] => (item=/etc/systemd/system/gluster-metrics.service)
+changed: [gluster2] => (item=/etc/systemd/system/gluster-metrics.service)
+changed: [gluster3] => (item=/etc/systemd/system/gluster-metrics.timer)
+changed: [gluster1] => (item=/etc/systemd/system/gluster-metrics.timer)
+changed: [gluster2] => (item=/etc/systemd/system/gluster-metrics.timer)
+changed: [gluster1] => (item=/var/lib/node_exporter)
+changed: [gluster3] => (item=/var/lib/node_exporter)
+changed: [gluster2] => (item=/var/lib/node_exporter)
+
+TASK [node_exporter : Reload systemd] ****************************************************************************************************************************
+ok: [gluster1]
+ok: [gluster2]
+ok: [gluster3]
+
+TASK [node_exporter : Remove the node_exporter user] *************************************************************************************************************
+changed: [gluster1]
+changed: [gluster3]
+changed: [gluster2]
+
+TASK [node_exporter : Close the exporter port to the Prometheus host] ********************************************************************************************
+changed: [gluster1] => (item=gluster4)
+changed: [gluster2] => (item=gluster4)
+changed: [gluster3] => (item=gluster4)
+
+TASK [gluster_tls : Remove the TLS files and secure-access] ******************************************************************************************************
+changed: [gluster1] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster2] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster3] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster2] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster1] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster3] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster3] => (item=/etc/pki/tls/glusterfs.ca)
+changed: [gluster2] => (item=/etc/pki/tls/glusterfs.ca)
+changed: [gluster1] => (item=/etc/pki/tls/glusterfs.ca)
+changed: [gluster1] => (item=/var/lib/glusterd/secure-access)
+changed: [gluster3] => (item=/var/lib/glusterd/secure-access)
+changed: [gluster2] => (item=/var/lib/glusterd/secure-access)
+
+TASK [gluster_server : Stop and disable glusterd] ****************************************************************************************************************
+changed: [gluster1]
+changed: [gluster2]
+changed: [gluster3]
+
+TASK [gluster_server : Stop the remaining Gluster processes] *****************************************************************************************************
+skipping: [gluster1] => (item=glusterfsd)
+skipping: [gluster2] => (item=glusterfsd)
+skipping: [gluster3] => (item=glusterfsd)
+skipping: [gluster2] => (item=glusterfs)
+skipping: [gluster1] => (item=glusterfs)
+skipping: [gluster2]
+skipping: [gluster1]
+skipping: [gluster3] => (item=glusterfs)
+skipping: [gluster3]
+
+TASK [gluster_server : Wait for the brick processes to exit] *****************************************************************************************************
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (14 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (14 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (14 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (13 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (13 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (13 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (12 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (12 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (12 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (11 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (11 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (11 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (10 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (10 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (10 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (9 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (9 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (9 retries left).
+FAILED - RETRYING: [gluster2]: gluster_server : Wait for the brick processes to exit (8 retries left).
+FAILED - RETRYING: [gluster3]: gluster_server : Wait for the brick processes to exit (8 retries left).
+FAILED - RETRYING: [gluster1]: gluster_server : Wait for the brick processes to exit (8 retries left).
+^C[ERROR]: User interrupted execution
+
+# ---------------------------------------------------------------- run 3: check mode
+$ ansible-playbook teardown.yml --check -e confirm_teardown=gv0
+
+PLAY [Confirm before destroying anything] ************************************************************************************************************************
+
+TASK [Require confirm_teardown set to the volume name] ***********************************************************************************************************
+ok: [localhost]
+
+PLAY [Prometheus and Grafana] ************************************************************************************************************************************
+
+TASK [Gathering Facts] *******************************************************************************************************************************************
+ok: [gluster4]
+
+TASK [monitoring_server : Remove the Prometheus and Grafana containers] ******************************************************************************************
+changed: [gluster4] => (item=grafana)
+changed: [gluster4] => (item=prometheus)
+
+TASK [monitoring_server : Remove the data volumes] ***************************************************************************************************************
+skipping: [gluster4] => (item=grafana-data)
+skipping: [gluster4] => (item=prometheus-data)
+skipping: [gluster4]
+
+TASK [monitoring_server : Remove the images] *********************************************************************************************************************
+changed: [gluster4] => (item=docker.io/grafana/grafana-oss:11.2.0)
+changed: [gluster4] => (item=docker.io/prom/prometheus:v2.53.2)
+
+TASK [monitoring_server : Close the Prometheus and Grafana ports] ************************************************************************************************
+changed: [gluster4] => (item=9090)
+changed: [gluster4] => (item=3000)
+
+TASK [monitoring_server : Remove the monitoring configuration] ***************************************************************************************************
+changed: [gluster4]
+
+TASK [monitoring_server : Remove Podman] *************************************************************************************************************************
+changed: [gluster4]
+
+PLAY [Client] ****************************************************************************************************************************************************
+
+TASK [Gathering Facts] *******************************************************************************************************************************************
+ok: [gluster4]
+
+TASK [gluster_client : Unmount the volume and remove its fstab entry] ********************************************************************************************
+changed: [gluster4]
+
+TASK [gluster_client : Remove the client's Gluster state] ********************************************************************************************************
+changed: [gluster4]
+
+TASK [gluster_client : Remove the client packages and the repository] ********************************************************************************************
+changed: [gluster4]
+
+TASK [gluster_tls : Remove the TLS files and secure-access] ******************************************************************************************************
+changed: [gluster4] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster4] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster4] => (item=/etc/pki/tls/glusterfs.ca)
+changed: [gluster4] => (item=/var/lib/glusterd/secure-access)
+
+PLAY [Volume and pool] *******************************************************************************************************************************************
+
+TASK [gluster_volume : Read the volume] **************************************************************************************************************************
+ok: [gluster1]
+
+TASK [gluster_volume : Stop and delete the volume] ***************************************************************************************************************
+skipping: [gluster1] => (item=stop)
+skipping: [gluster1] => (item=delete)
+skipping: [gluster1]
+
+TASK [gluster_volume : Read the pool] ****************************************************************************************************************************
+ok: [gluster1]
+
+TASK [gluster_volume : Detach the other servers] *****************************************************************************************************************
+skipping: [gluster1] => (item=gluster2)
+skipping: [gluster1] => (item=gluster3)
+skipping: [gluster1]
+
+PLAY [Storage servers] *******************************************************************************************************************************************
+
+TASK [Gathering Facts] *******************************************************************************************************************************************
+ok: [gluster1]
+ok: [gluster3]
+ok: [gluster2]
+
+TASK [node_exporter : Stop and disable the metrics timer and node_exporter] **************************************************************************************
+changed: [gluster1] => (item=gluster-metrics.timer)
+changed: [gluster3] => (item=gluster-metrics.timer)
+changed: [gluster2] => (item=gluster-metrics.timer)
+changed: [gluster3] => (item=node_exporter.service)
+changed: [gluster2] => (item=node_exporter.service)
+changed: [gluster1] => (item=node_exporter.service)
+
+TASK [node_exporter : Remove the exporter, the metrics script, the units and the textfile directory] *************************************************************
+changed: [gluster1] => (item=/usr/local/bin/node_exporter)
+changed: [gluster2] => (item=/usr/local/bin/node_exporter)
+changed: [gluster3] => (item=/usr/local/bin/node_exporter)
+changed: [gluster2] => (item=/usr/local/bin/gluster-metrics.sh)
+changed: [gluster3] => (item=/usr/local/bin/gluster-metrics.sh)
+changed: [gluster1] => (item=/usr/local/bin/gluster-metrics.sh)
+changed: [gluster3] => (item=/etc/systemd/system/node_exporter.service)
+changed: [gluster1] => (item=/etc/systemd/system/node_exporter.service)
+changed: [gluster2] => (item=/etc/systemd/system/node_exporter.service)
+changed: [gluster2] => (item=/etc/systemd/system/gluster-metrics.service)
+changed: [gluster3] => (item=/etc/systemd/system/gluster-metrics.service)
+changed: [gluster1] => (item=/etc/systemd/system/gluster-metrics.service)
+changed: [gluster3] => (item=/etc/systemd/system/gluster-metrics.timer)
+changed: [gluster2] => (item=/etc/systemd/system/gluster-metrics.timer)
+changed: [gluster1] => (item=/etc/systemd/system/gluster-metrics.timer)
+changed: [gluster2] => (item=/var/lib/node_exporter)
+changed: [gluster1] => (item=/var/lib/node_exporter)
+changed: [gluster3] => (item=/var/lib/node_exporter)
+
+TASK [node_exporter : Reload systemd] ****************************************************************************************************************************
+ok: [gluster1]
+ok: [gluster2]
+ok: [gluster3]
+
+TASK [node_exporter : Remove the node_exporter user] *************************************************************************************************************
+changed: [gluster3]
+changed: [gluster2]
+changed: [gluster1]
+
+TASK [node_exporter : Close the exporter port to the Prometheus host] ********************************************************************************************
+changed: [gluster1] => (item=gluster4)
+changed: [gluster2] => (item=gluster4)
+changed: [gluster3] => (item=gluster4)
+
+TASK [gluster_tls : Remove the TLS files and secure-access] ******************************************************************************************************
+changed: [gluster1] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster2] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster3] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster2] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster1] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster3] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster3] => (item=/etc/pki/tls/glusterfs.ca)
+changed: [gluster2] => (item=/etc/pki/tls/glusterfs.ca)
+changed: [gluster1] => (item=/etc/pki/tls/glusterfs.ca)
+changed: [gluster3] => (item=/var/lib/glusterd/secure-access)
+changed: [gluster2] => (item=/var/lib/glusterd/secure-access)
+changed: [gluster1] => (item=/var/lib/glusterd/secure-access)
+
+TASK [gluster_server : Stop and disable glusterd] ****************************************************************************************************************
+changed: [gluster1]
+changed: [gluster2]
+changed: [gluster3]
+
+TASK [gluster_server : Stop the remaining Gluster processes] *****************************************************************************************************
+skipping: [gluster1] => (item=glusterfsd)
+skipping: [gluster2] => (item=glusterfsd)
+skipping: [gluster3] => (item=glusterfsd)
+skipping: [gluster2] => (item=glusterfs)
+skipping: [gluster1] => (item=glusterfs)
+skipping: [gluster2]
+skipping: [gluster1]
+skipping: [gluster3] => (item=glusterfs)
+skipping: [gluster3]
+
+TASK [gluster_server : Wait for the brick processes to exit] *****************************************************************************************************
+skipping: [gluster1]
+skipping: [gluster2]
+skipping: [gluster3]
+
+TASK [gluster_server : Remove Gluster's state and logs] **********************************************************************************************************
+changed: [gluster1] => (item=/var/lib/glusterd)
+changed: [gluster2] => (item=/var/lib/glusterd)
+changed: [gluster3] => (item=/var/lib/glusterd)
+changed: [gluster1] => (item=/var/log/glusterfs)
+changed: [gluster3] => (item=/var/log/glusterfs)
+changed: [gluster2] => (item=/var/log/glusterfs)
+
+TASK [gluster_server : Close the glusterfs firewall service] *****************************************************************************************************
+changed: [gluster1]
+changed: [gluster2]
+changed: [gluster3]
+
+TASK [gluster_server : Unmount the bricks and remove their fstab entries] ****************************************************************************************
+changed: [gluster1] => (item=brick1)
+changed: [gluster2] => (item=brick1)
+changed: [gluster3] => (item=brick1)
+changed: [gluster1] => (item=brick2)
+changed: [gluster3] => (item=brick2)
+changed: [gluster2] => (item=brick2)
+
+TASK [gluster_server : Check the data disks are not the system disk] *********************************************************************************************
+ok: [gluster1] => (item=/dev/vdb)
+ok: [gluster2] => (item=/dev/vdb)
+ok: [gluster3] => (item=/dev/vdb)
+ok: [gluster1] => (item=/dev/vdc)
+ok: [gluster2] => (item=/dev/vdc)
+ok: [gluster3] => (item=/dev/vdc)
+
+TASK [gluster_server : Remove the volume groups with their thin pools and volumes] *******************************************************************************
+changed: [gluster2] => (item=vg_gluster)
+changed: [gluster1] => (item=vg_gluster)
+changed: [gluster3] => (item=vg_gluster)
+changed: [gluster3] => (item=vg_gluster2)
+changed: [gluster2] => (item=vg_gluster2)
+changed: [gluster1] => (item=vg_gluster2)
+
+TASK [gluster_server : Wipe the LVM label and the partition table] ***********************************************************************************************
+skipping: [gluster1] => (item=/dev/vdb)
+skipping: [gluster2] => (item=/dev/vdb)
+skipping: [gluster3] => (item=/dev/vdb)
+skipping: [gluster1] => (item=/dev/vdc)
+skipping: [gluster1]
+skipping: [gluster2] => (item=/dev/vdc)
+skipping: [gluster3] => (item=/dev/vdc)
+skipping: [gluster2]
+skipping: [gluster3]
+
+TASK [gluster_server : Remove the brick directories] *************************************************************************************************************
+changed: [gluster3]
+changed: [gluster1]
+changed: [gluster2]
+
+TASK [gluster_server : Remove the SELinux labelling rule] ********************************************************************************************************
+changed: [gluster1]
+changed: [gluster3]
+changed: [gluster2]
+
+TASK [gluster_server : Remove the Gluster packages and repository] ***********************************************************************************************
+changed: [gluster1]
+changed: [gluster2]
+changed: [gluster3]
+
+PLAY RECAP *******************************************************************************************************************************************************
+gluster1                   : ok=18   changed=13   unreachable=0    failed=0    skipped=5    rescued=0    ignored=0
+gluster2                   : ok=16   changed=13   unreachable=0    failed=0    skipped=3    rescued=0    ignored=0
+gluster3                   : ok=16   changed=13   unreachable=0    failed=0    skipped=3    rescued=0    ignored=0
+gluster4                   : ok=11   changed=9    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
+# ---------------------------------------------------------------- run 4: teardown, stopped on gluster4
+$ ansible-playbook teardown.yml -e confirm_teardown=gv0
+
+PLAY [Confirm before destroying anything] ************************************************************************************************************************
+
+TASK [Require confirm_teardown set to the volume name] ***********************************************************************************************************
+ok: [localhost]
+
+PLAY [Prometheus and Grafana] ************************************************************************************************************************************
+
+TASK [Gathering Facts] *******************************************************************************************************************************************
+ok: [gluster4]
+
+TASK [monitoring_server : Remove the Prometheus and Grafana containers] ******************************************************************************************
+changed: [gluster4] => (item=grafana)
+changed: [gluster4] => (item=prometheus)
+
+TASK [monitoring_server : Remove the data volumes] ***************************************************************************************************************
+changed: [gluster4] => (item=grafana-data)
+changed: [gluster4] => (item=prometheus-data)
+
+TASK [monitoring_server : Remove the images] *********************************************************************************************************************
+changed: [gluster4] => (item=docker.io/grafana/grafana-oss:11.2.0)
+changed: [gluster4] => (item=docker.io/prom/prometheus:v2.53.2)
+
+TASK [monitoring_server : Close the Prometheus and Grafana ports] ************************************************************************************************
+changed: [gluster4] => (item=9090)
+changed: [gluster4] => (item=3000)
+
+TASK [monitoring_server : Remove the monitoring configuration] ***************************************************************************************************
+changed: [gluster4]
+
+TASK [monitoring_server : Remove Podman] *************************************************************************************************************************
+changed: [gluster4]
+
+PLAY [Client] ****************************************************************************************************************************************************
+
+TASK [Gathering Facts] *******************************************************************************************************************************************
+ok: [gluster4]
+
+TASK [gluster_client : Unmount the volume and remove its fstab entry] ********************************************************************************************
+[ERROR]: Task failed: Module failed: Error rmdir /mnt/gv0: [Errno 39] Directory not empty: '/mnt/gv0'
+Origin: /Users/ob/Documents/projects/glusterfs/glusterfs-replicated-lab/ansible/roles/gluster_client/tasks/teardown.yml:2:3
+
+1 ---
+2 - name: Unmount the volume and remove its fstab entry
+    ^ column 3
+
+fatal: [gluster4]: FAILED! =>
+    changed: false
+    msg: 'Error rmdir /mnt/gv0: [Errno 39] Directory not empty: ''/mnt/gv0'''
+
+PLAY RECAP *******************************************************************************************************************************************************
+gluster4                   : ok=8    changed=6    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0
+localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
+# ---------------------------------------------------------------- run 5: teardown, completed
+$ ansible-playbook teardown.yml -e confirm_teardown=gv0
+
+PLAY [Confirm before destroying anything] ************************************************************************************************************************
+
+TASK [Require confirm_teardown set to the volume name] ***********************************************************************************************************
+ok: [localhost]
+
+PLAY [Prometheus and Grafana] ************************************************************************************************************************************
+
+TASK [Gathering Facts] *******************************************************************************************************************************************
+ok: [gluster4]
+
+TASK [monitoring_server : Check whether Podman is installed] *****************************************************************************************************
+ok: [gluster4]
+
+TASK [monitoring_server : Remove the Prometheus and Grafana containers] ******************************************************************************************
+skipping: [gluster4] => (item=grafana)
+skipping: [gluster4] => (item=prometheus)
+skipping: [gluster4]
+
+TASK [monitoring_server : Remove the data volumes] ***************************************************************************************************************
+skipping: [gluster4] => (item=grafana-data)
+skipping: [gluster4] => (item=prometheus-data)
+skipping: [gluster4]
+
+TASK [monitoring_server : Remove the images] *********************************************************************************************************************
+skipping: [gluster4] => (item=docker.io/grafana/grafana-oss:11.2.0)
+skipping: [gluster4] => (item=docker.io/prom/prometheus:v2.53.2)
+skipping: [gluster4]
+
+TASK [monitoring_server : Close the Prometheus and Grafana ports] ************************************************************************************************
+ok: [gluster4] => (item=9090)
+ok: [gluster4] => (item=3000)
+
+TASK [monitoring_server : Remove the monitoring configuration] ***************************************************************************************************
+ok: [gluster4]
+
+TASK [monitoring_server : Remove Podman] *************************************************************************************************************************
+ok: [gluster4]
+
+PLAY [Client] ****************************************************************************************************************************************************
+
+TASK [Gathering Facts] *******************************************************************************************************************************************
+ok: [gluster4]
+
+TASK [gluster_client : Unmount the volume] ***********************************************************************************************************************
+ok: [gluster4]
+
+TASK [gluster_client : Remove the volume's fstab entry] **********************************************************************************************************
+ok: [gluster4]
+
+TASK [gluster_client : Remove the client's Gluster state] ********************************************************************************************************
+changed: [gluster4]
+
+TASK [gluster_client : Remove the client packages and the repository] ********************************************************************************************
+changed: [gluster4]
+
+TASK [gluster_tls : Remove the TLS files and secure-access] ******************************************************************************************************
+changed: [gluster4] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster4] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster4] => (item=/etc/pki/tls/glusterfs.ca)
+ok: [gluster4] => (item=/var/lib/glusterd/secure-access)
+
+PLAY [Volume and pool] *******************************************************************************************************************************************
+
+TASK [gluster_volume : Read the volume] **************************************************************************************************************************
+ok: [gluster1]
+
+TASK [gluster_volume : Stop and delete the volume] ***************************************************************************************************************
+changed: [gluster1] => (item=stop)
+changed: [gluster1] => (item=delete)
+
+TASK [gluster_volume : Read the pool] ****************************************************************************************************************************
+ok: [gluster1]
+
+TASK [gluster_volume : Detach the other servers] *****************************************************************************************************************
+changed: [gluster1] => (item=gluster2)
+changed: [gluster1] => (item=gluster3)
+
+PLAY [Storage servers] *******************************************************************************************************************************************
+
+TASK [Gathering Facts] *******************************************************************************************************************************************
+ok: [gluster1]
+ok: [gluster3]
+ok: [gluster2]
+
+TASK [node_exporter : Stop and disable the metrics timer and node_exporter] **************************************************************************************
+changed: [gluster3] => (item=gluster-metrics.timer)
+changed: [gluster1] => (item=gluster-metrics.timer)
+changed: [gluster2] => (item=gluster-metrics.timer)
+changed: [gluster1] => (item=node_exporter.service)
+changed: [gluster3] => (item=node_exporter.service)
+changed: [gluster2] => (item=node_exporter.service)
+
+TASK [node_exporter : Remove the exporter, the metrics script, the units and the textfile directory] *************************************************************
+changed: [gluster1] => (item=/usr/local/bin/node_exporter)
+changed: [gluster2] => (item=/usr/local/bin/node_exporter)
+changed: [gluster3] => (item=/usr/local/bin/node_exporter)
+changed: [gluster1] => (item=/usr/local/bin/gluster-metrics.sh)
+changed: [gluster2] => (item=/usr/local/bin/gluster-metrics.sh)
+changed: [gluster3] => (item=/usr/local/bin/gluster-metrics.sh)
+changed: [gluster2] => (item=/etc/systemd/system/node_exporter.service)
+changed: [gluster3] => (item=/etc/systemd/system/node_exporter.service)
+changed: [gluster1] => (item=/etc/systemd/system/node_exporter.service)
+changed: [gluster2] => (item=/etc/systemd/system/gluster-metrics.service)
+changed: [gluster3] => (item=/etc/systemd/system/gluster-metrics.service)
+changed: [gluster1] => (item=/etc/systemd/system/gluster-metrics.service)
+changed: [gluster3] => (item=/etc/systemd/system/gluster-metrics.timer)
+changed: [gluster2] => (item=/etc/systemd/system/gluster-metrics.timer)
+changed: [gluster1] => (item=/etc/systemd/system/gluster-metrics.timer)
+changed: [gluster3] => (item=/var/lib/node_exporter)
+changed: [gluster1] => (item=/var/lib/node_exporter)
+changed: [gluster2] => (item=/var/lib/node_exporter)
+
+TASK [node_exporter : Reload systemd] ****************************************************************************************************************************
+ok: [gluster3]
+ok: [gluster1]
+ok: [gluster2]
+
+TASK [node_exporter : Remove the node_exporter user] *************************************************************************************************************
+changed: [gluster3]
+changed: [gluster1]
+changed: [gluster2]
+
+TASK [node_exporter : Close the exporter port to the Prometheus host] ********************************************************************************************
+changed: [gluster1] => (item=gluster4)
+changed: [gluster2] => (item=gluster4)
+changed: [gluster3] => (item=gluster4)
+
+TASK [gluster_tls : Remove the TLS files and secure-access] ******************************************************************************************************
+changed: [gluster1] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster2] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster3] => (item=/etc/pki/tls/glusterfs.key)
+changed: [gluster2] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster1] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster3] => (item=/etc/pki/tls/glusterfs.pem)
+changed: [gluster2] => (item=/etc/pki/tls/glusterfs.ca)
+changed: [gluster1] => (item=/etc/pki/tls/glusterfs.ca)
+changed: [gluster3] => (item=/etc/pki/tls/glusterfs.ca)
+changed: [gluster1] => (item=/var/lib/glusterd/secure-access)
+changed: [gluster2] => (item=/var/lib/glusterd/secure-access)
+changed: [gluster3] => (item=/var/lib/glusterd/secure-access)
+
+TASK [gluster_server : Stop and disable glusterd] ****************************************************************************************************************
+changed: [gluster1]
+changed: [gluster3]
+changed: [gluster2]
+
+TASK [gluster_server : Stop the remaining Gluster processes] *****************************************************************************************************
+ok: [gluster1] => (item=glusterfsd)
+ok: [gluster2] => (item=glusterfsd)
+ok: [gluster3] => (item=glusterfsd)
+ok: [gluster1] => (item=glusterfs)
+ok: [gluster2] => (item=glusterfs)
+ok: [gluster3] => (item=glusterfs)
+
+TASK [gluster_server : Wait for the brick processes to exit] *****************************************************************************************************
+ok: [gluster1]
+ok: [gluster2]
+ok: [gluster3]
+
+TASK [gluster_server : Remove Gluster's state and logs] **********************************************************************************************************
+changed: [gluster1] => (item=/var/lib/glusterd)
+changed: [gluster2] => (item=/var/lib/glusterd)
+changed: [gluster3] => (item=/var/lib/glusterd)
+changed: [gluster1] => (item=/var/log/glusterfs)
+changed: [gluster2] => (item=/var/log/glusterfs)
+changed: [gluster3] => (item=/var/log/glusterfs)
+
+TASK [gluster_server : Close the glusterfs firewall service] *****************************************************************************************************
+changed: [gluster1]
+changed: [gluster2]
+changed: [gluster3]
+
+TASK [gluster_server : Unmount the bricks and remove their fstab entries] ****************************************************************************************
+changed: [gluster1] => (item=brick1)
+changed: [gluster2] => (item=brick1)
+changed: [gluster3] => (item=brick1)
+changed: [gluster1] => (item=brick2)
+changed: [gluster3] => (item=brick2)
+changed: [gluster2] => (item=brick2)
+
+TASK [gluster_server : Check the data disks are not the system disk] *********************************************************************************************
+ok: [gluster1] => (item=/dev/vdb)
+ok: [gluster2] => (item=/dev/vdb)
+ok: [gluster3] => (item=/dev/vdb)
+ok: [gluster1] => (item=/dev/vdc)
+ok: [gluster2] => (item=/dev/vdc)
+ok: [gluster3] => (item=/dev/vdc)
+
+TASK [gluster_server : Remove the volume groups with their thin pools and volumes] *******************************************************************************
+changed: [gluster2] => (item=vg_gluster)
+changed: [gluster3] => (item=vg_gluster)
+changed: [gluster1] => (item=vg_gluster)
+changed: [gluster1] => (item=vg_gluster2)
+changed: [gluster3] => (item=vg_gluster2)
+changed: [gluster2] => (item=vg_gluster2)
+
+TASK [gluster_server : Wipe the LVM label and the partition table] ***********************************************************************************************
+changed: [gluster3] => (item=/dev/vdb)
+changed: [gluster1] => (item=/dev/vdb)
+changed: [gluster2] => (item=/dev/vdb)
+changed: [gluster1] => (item=/dev/vdc)
+changed: [gluster2] => (item=/dev/vdc)
+changed: [gluster3] => (item=/dev/vdc)
+
+TASK [gluster_server : Remove the brick directories] *************************************************************************************************************
+changed: [gluster1]
+changed: [gluster2]
+changed: [gluster3]
+
+TASK [gluster_server : Remove the SELinux labelling rule] ********************************************************************************************************
+changed: [gluster1]
+changed: [gluster2]
+changed: [gluster3]
+
+TASK [gluster_server : Remove the Gluster packages and repository] ***********************************************************************************************
+changed: [gluster1]
+changed: [gluster2]
+changed: [gluster3]
+
+PLAY RECAP *******************************************************************************************************************************************************
+gluster1                   : ok=23   changed=16   unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+gluster2                   : ok=19   changed=14   unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+gluster3                   : ok=19   changed=14   unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+gluster4                   : ok=11   changed=3    unreachable=0    failed=0    skipped=3    rescued=0    ignored=0
+localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0

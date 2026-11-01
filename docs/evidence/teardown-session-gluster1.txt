@@ -1,0 +1,178 @@
+# Milestone 6a: removing Gluster, session log from gluster1
+# Captured 2026-11-01 with script(1), times UTC. Private addresses masked.
+# Cleaned for reading: terminal control codes removed, and the four check commands at the end, which were pasted
+# together and drawn twice by the terminal, written once each. Output is unchanged.
+# The first part records the lab as it was torn down: six bricks online, no heal entries, 2 x 3, TLS on.
+# "systemctl restart glusterd" was run by hand before the teardown. It restarts only the management daemon; the
+# brick and self-heal processes and the volume keep running.
+# The last part, after the teardown, shows the data disks empty, the packages gone and nothing listening.
+#
+Script started on 2026-11-01 20:21:15+00:00 [TERM="xterm-256color" TTY="/dev/pts/0" COLUMNS="162" LINES="48"]
+root@gluster1:~# ./scripts/check-cluster.sh
+
+== peers ==
+UUID					Hostname 	State
+dafb797c-f2c6-4693-8fd0-b5877f34e70e	gluster2 	Connected
+a4727315-5cf8-47cb-a1a0-2ffbbb3586ae	gluster3 	Connected
+5b24c36c-3aa7-4ec2-9f94-67da01d45b4e	localhost	Connected
+
+== volume status: gv0 ==
+Status of volume: gv0
+Gluster process                             TCP Port  RDMA Port  Online  Pid
+------------------------------------------------------------------------------
+Brick gluster1:/data/glusterfs/brick1/vol   51422     0          Y       2301
+Brick gluster2:/data/glusterfs/brick1/vol   50475     0          Y       2291
+Brick gluster3:/data/glusterfs/brick2/vol   53710     0          Y       2294
+Brick gluster1:/data/glusterfs/brick2/vol   50904     0          Y       2317
+Brick gluster2:/data/glusterfs/brick2/vol   50995     0          Y       2307
+Brick gluster3:/data/glusterfs/brick1/vol   60548     0          Y       2310
+Self-heal Daemon on localhost               N/A       N/A        Y       35095
+Self-heal Daemon on gluster3                N/A       N/A        Y       34354
+Self-heal Daemon on gluster2                N/A       N/A        Y       34317
+
+Task Status of Volume gv0
+------------------------------------------------------------------------------
+Task                 : Rebalance
+ID                   : None
+Status               : reset due to reset-brick
+
+
+== heal summary: gv0 ==
+Brick gluster1:/data/glusterfs/brick1/vol
+Status: Connected
+Total Number of entries: 0
+Number of entries in heal pending: 0
+Number of entries in split-brain: 0
+Number of entries possibly healing: 0
+
+Brick gluster2:/data/glusterfs/brick1/vol
+Status: Connected
+Total Number of entries: 0
+Number of entries in heal pending: 0
+Number of entries in split-brain: 0
+Number of entries possibly healing: 0
+
+Brick gluster3:/data/glusterfs/brick2/vol
+Status: Connected
+Total Number of entries: 0
+Number of entries in heal pending: 0
+Number of entries in split-brain: 0
+Number of entries possibly healing: 0
+
+Brick gluster1:/data/glusterfs/brick2/vol
+Status: Connected
+Total Number of entries: 0
+Number of entries in heal pending: 0
+Number of entries in split-brain: 0
+Number of entries possibly healing: 0
+
+Brick gluster2:/data/glusterfs/brick2/vol
+Status: Connected
+Total Number of entries: 0
+Number of entries in heal pending: 0
+Number of entries in split-brain: 0
+Number of entries possibly healing: 0
+
+Brick gluster3:/data/glusterfs/brick1/vol
+Status: Connected
+Total Number of entries: 0
+Number of entries in heal pending: 0
+Number of entries in split-brain: 0
+Number of entries possibly healing: 0
+
+
+== split-brain entries: gv0 ==
+Brick gluster1:/data/glusterfs/brick1/vol
+Status: Connected
+Number of entries in split-brain: 0
+
+Brick gluster2:/data/glusterfs/brick1/vol
+Status: Connected
+Number of entries in split-brain: 0
+
+Brick gluster3:/data/glusterfs/brick2/vol
+Status: Connected
+Number of entries in split-brain: 0
+
+Brick gluster1:/data/glusterfs/brick2/vol
+Status: Connected
+Number of entries in split-brain: 0
+
+Brick gluster2:/data/glusterfs/brick2/vol
+Status: Connected
+Number of entries in split-brain: 0
+
+Brick gluster3:/data/glusterfs/brick1/vol
+Status: Connected
+Number of entries in split-brain: 0
+
+
+== selected options: gv0 ==
+cluster.quorum-type                      auto
+cluster.server-quorum-type               off
+cluster.self-heal-daemon                 on (DEFAULT)
+network.ping-timeout                     42 (DEFAULT)
+root@gluster1:~# gluster volume info gv0
+
+Volume Name: gv0
+Type: Distributed-Replicate
+Volume ID: 91f1a491-6fdf-4b32-b8c8-456973a6b649
+Status: Started
+Snapshot Count: 0
+Number of Bricks: 2 x 3 = 6
+Transport-type: tcp
+Bricks:
+Brick1: gluster1:/data/glusterfs/brick1/vol
+Brick2: gluster2:/data/glusterfs/brick1/vol
+Brick3: gluster3:/data/glusterfs/brick2/vol
+Brick4: gluster1:/data/glusterfs/brick2/vol
+Brick5: gluster2:/data/glusterfs/brick2/vol
+Brick6: gluster3:/data/glusterfs/brick1/vol
+Options Reconfigured:
+auth.ssl-allow: gluster1,gluster2,gluster3,gluster4
+server.ssl: on
+client.ssl: on
+auth.allow: 192.168.x.x,192.168.x.x,192.168.x.x,192.168.x.x
+cluster.quorum-type: auto
+cluster.granular-entry-heal: on
+storage.fips-mode-rchecksum: on
+transport.address-family: inet
+performance.client-io-threads: off
+root@gluster1:~# gluster volume status gv0
+Status of volume: gv0
+Gluster process                             TCP Port  RDMA Port  Online  Pid
+------------------------------------------------------------------------------
+Brick gluster1:/data/glusterfs/brick1/vol   51422     0          Y       2301
+Brick gluster2:/data/glusterfs/brick1/vol   50475     0          Y       2291
+Brick gluster3:/data/glusterfs/brick2/vol   53710     0          Y       2294
+Brick gluster1:/data/glusterfs/brick2/vol   50904     0          Y       2317
+Brick gluster2:/data/glusterfs/brick2/vol   50995     0          Y       2307
+Brick gluster3:/data/glusterfs/brick1/vol   60548     0          Y       2310
+Self-heal Daemon on localhost               N/A       N/A        Y       35095
+Self-heal Daemon on gluster2                N/A       N/A        Y       34317
+Self-heal Daemon on gluster3                N/A       N/A        Y       34354
+
+Task Status of Volume gv0
+------------------------------------------------------------------------------
+Task                 : Rebalance
+ID                   : None
+Status               : reset due to reset-brick
+
+root@gluster1:~# systemctl restart glusterd
+root@gluster1:~# lsblk -f /dev/vdb /dev/vdc
+rpm -q glusterfs-server centos-release-gluster11 node_exporter 2>&1 | head -3
+ls /var/lib/glusterd /data/glusterfs 2>&1
+ss -ltn | grep -E ':(24007|9100) ' || echo "nothing listening on 24007 or 9100"
+NAME FSTYPE FSVER LABEL UUID FSAVAIL FSUSE% MOUNTPOINTS
+vdb
+vdc
+package glusterfs-server is not installed
+package centos-release-gluster11 is not installed
+package node_exporter is not installed
+ls: cannot access '/var/lib/glusterd': No such file or directory
+ls: cannot access '/data/glusterfs': No such file or directory
+nothing listening on 24007 or 9100
+root@gluster1:~# exit
+exit
+
+Script done on 2026-11-01 20:42:50+00:00 [COMMAND_EXIT_CODE="0"]

@@ -20,6 +20,7 @@ This is phase 1 of a storage study. Phase 2 will rebuild the same VMs as a CephF
 | Milestone 5: Ansible automation | In progress ([ansible/](ansible)) |
 | Raw evidence (command output and log excerpts) | Added in [docs/evidence](docs/evidence) |
 | Screenshots | Added in [screenshots/](screenshots) (see [Screenshots and evidence](#screenshots-and-evidence)) |
+| Milestone 6a: Gluster removed and disks wiped for the CephFS phase | Complete ([docs/teardown.md](docs/teardown.md)) |
 | CephFS phase and comparison | Planned |
 
 The full tracker is in [docs/milestones.md](docs/milestones.md). Anything not listed as complete is not implemented.
@@ -158,6 +159,7 @@ glusterfs-replicated-lab/
 │   ├── milestones.md
 │   ├── monitoring.md
 │   ├── security.md
+│   ├── teardown.md
 │   ├── troubleshooting.md
 │   └── evidence/
 │       ├── benchmark/
@@ -191,7 +193,10 @@ glusterfs-replicated-lab/
 │       ├── drill9-session-gluster1.txt
 │       ├── drill9-session-gluster2.txt
 │       ├── drill9-session-gluster3.txt
-│       └── drill9-session-gluster4.txt
+│       ├── drill9-session-gluster4.txt
+│       ├── teardown-session-gluster1.txt
+│       ├── teardown-session-gluster4.txt
+│       └── teardown-session-mac.txt
 ├── monitoring/
 │   ├── README.md
 │   ├── grafana/
@@ -262,7 +267,8 @@ glusterfs-replicated-lab/
     ├── 45-bench-direct-io-check.png
     ├── 46-bench-raw-run.png
     ├── 47-bench-gluster-run.png
-    └── 48-bench-results.png
+    ├── 48-bench-results.png
+    └── 49-teardown-run.png
 ```
 
 ## Prerequisites
@@ -627,6 +633,12 @@ Raw command output and log excerpts from the drills are in [docs/evidence](docs/
 ![Benchmark summary](screenshots/48-bench-results.png)
 
 *The median of each profile for both targets, and Gluster as a percentage of the raw filesystem.*
+
+### Removing Gluster ([details](docs/teardown.md))
+
+![Teardown completed](screenshots/49-teardown-run.png)
+
+*`ansible-playbook teardown.yml` removing Gluster from all four VMs and wiping the data disks for the CephFS phase: `failed=0` and `unreachable=0` on every host.*
 
 ## Known limitations
 
