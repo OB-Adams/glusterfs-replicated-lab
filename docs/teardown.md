@@ -1,6 +1,6 @@
 # Removing Gluster
 
-Milestone 6, step 6a. Gluster was removed from all four VMs with [../ansible/teardown.yml](../ansible/teardown.yml), and the data disks were wiped, so the same VMs and disks can be used for Ceph. See [milestones.md](milestones.md).
+Milestone 6. Gluster was removed from all four VMs with [../ansible/teardown.yml](../ansible/teardown.yml), and the data disks were wiped, so the same VMs and disks can be used for Ceph in [cephfs-replicated-lab](https://github.com/OB-Adams/cephfs-replicated-lab). See [milestones.md](milestones.md).
 
 Run on 2026-11-01. The details below come from [evidence/teardown-session-mac.txt](evidence/teardown-session-mac.txt) (the Ansible runs), [evidence/teardown-session-gluster1.txt](evidence/teardown-session-gluster1.txt), [evidence/teardown-session-gluster4.txt](evidence/teardown-session-gluster4.txt) and screenshot 49.
 

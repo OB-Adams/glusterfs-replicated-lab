@@ -9,7 +9,7 @@ Status values: Planned, In progress, Blocked, Complete. A milestone is marked Co
 | 3 | Security and monitoring | Complete |
 | 4 | Benchmark baseline | Complete |
 | 5 | Ansible automation | In progress |
-| 6 | CephFS phase and comparison | Planned |
+| 6 | Handover to the CephFS lab | Complete |
 
 ## Milestone 1: replicated cluster and failure drills
 
@@ -89,19 +89,14 @@ Status values: Planned, In progress, Blocked, Complete. A milestone is marked Co
 
 **Status (2026-11-01).** The playbooks in [../ansible](../ansible) describe the lab as it stands after milestone 4: the pool, the `2 x 3` volume on two LVM thin bricks per server, mutual TLS with a CA created on the control node, `auth.allow`, the client mount, the exporters, and Prometheus and Grafana. There are eight roles; each has defaults, an argument spec, and build, verify and teardown entry points. They pass `ansible-lint` at the `production` profile and a syntax check, which CI runs on every push. Every role's argument spec accepts the inventory's values, and the certificate role changes nothing on a second run. The rebuild procedure (check mode against the hand-built lab, teardown, build, second run, `verify.yml`) is in [../ansible/README.md](../ansible/README.md).
 
-## Milestone 6: CephFS phase and comparison (planned)
+## Milestone 6: handover to the CephFS lab
 
-**Goal.** Tear down the Gluster configuration, wipe the disks (LVM stack and partition table), deploy Ceph with cephadm on the same VMs, run the same drills and the same `fio` profiles, and write a comparison.
+**Goal.** Remove Gluster from the VMs and leave the servers' data disks empty, so phase 2 can build Ceph on the same machines and disks. Phase 2, CephFS with the same drills, the same `fio` profiles and a written comparison with this lab, continues in its own repository, [cephfs-replicated-lab](https://github.com/OB-Adams/cephfs-replicated-lab).
 
-**Acceptance criteria.** A comparison document covering operational complexity, failure behaviour and measured results, with the limits of the test setup stated.
+**Acceptance criteria.** Gluster is removed from all four VMs, and the data disks on the three servers have no partitions, filesystem or LVM label.
 
 | Step | Description | Status |
 |---|---|---|
 | 6a | Remove Gluster from all four VMs with [../ansible/teardown.yml](../ansible/teardown.yml) and wipe the data disks; raise the servers' memory to 8 GB for Ceph | Complete |
-| 6b | Deploy Ceph with cephadm: monitors and managers, one OSD per data disk, CephFS, and the client mount | Planned |
-| 6c | Failure drills on Ceph, matching the Gluster drills | Planned |
-| 6d | Security and monitoring on Ceph | Planned |
-| 6e | The `fio` profiles against CephFS, compared with `gluster-fuse` | Planned |
-| 6f | The comparison document | Planned |
 
-**6a result (2026-11-01).** Gluster removed. `teardown.yml` ran from the Mac and removed the monitoring stack and the client, deleted `gv0` and dissolved the pool, then removed the exporters, TLS files, Gluster state, brick mounts, volume groups and packages from the servers and wiped the partition tables on `/dev/vdb` and `/dev/vdc`. The final run reported `failed=0` and `unreachable=0` on every host, and the servers' data disks were left with no partitions, filesystem or LVM label. The check-mode runs found a wait loop that could not work in check mode, and the first real run stopped on a stray directory under the client's mount point; both were fixed in the playbook, which can now be re-run after a partial run. The three servers were then raised to 8 GB of memory for Ceph; `gluster1` reports 7.4Gi total. Full write-up in [teardown.md](teardown.md).
+**Result (2026-11-01).** Met. Gluster removed. `teardown.yml` ran from the Mac and removed the monitoring stack and the client, deleted `gv0` and dissolved the pool, then removed the exporters, TLS files, Gluster state, brick mounts, volume groups and packages from the servers and wiped the partition tables on `/dev/vdb` and `/dev/vdc`. The final run reported `failed=0` and `unreachable=0` on every host, and the servers' data disks were left with no partitions, filesystem or LVM label. The check-mode runs found a wait loop that could not work in check mode, and the first real run stopped on a stray directory under the client's mount point; both were fixed in the playbook, which can now be re-run after a partial run. The three servers were then raised to 8 GB of memory for Ceph; `gluster1` reports 7.4Gi total. Full write-up in [teardown.md](teardown.md).

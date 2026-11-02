@@ -4,7 +4,7 @@
 
 A hands-on GlusterFS lab: a three-node replica 3 volume built from scratch on Linux VMs and taken through nine recorded drills. They cover failure (graceful node loss, hard failure, quorum loss and split-brain), brick rebuild and replacement, expansion to a distributed-replicated volume with rebalancing, mutual TLS with certificate-based client authorisation, and Prometheus and Grafana monitoring with alerts. Every drill has captured evidence and operational notes. A `fio` benchmark baseline, with the job files kept in the repository, measures the volume against the raw filesystem under it. Ansible playbooks describe the whole lab as code and are checked by CI on every push.
 
-This is phase 1 of a storage study. Phase 2 will rebuild the same VMs as a CephFS cluster and compare the two systems under the same tests.
+This is phase 1 of a storage study. Phase 2 rebuilds the same VMs as a CephFS cluster, runs the same tests and compares the two systems, in [cephfs-replicated-lab](https://github.com/OB-Adams/cephfs-replicated-lab).
 
 ## Project status
 
@@ -20,8 +20,8 @@ This is phase 1 of a storage study. Phase 2 will rebuild the same VMs as a CephF
 | Milestone 5: Ansible automation | In progress ([ansible/](ansible)) |
 | Raw evidence (command output and log excerpts) | Added in [docs/evidence](docs/evidence) |
 | Screenshots | Added in [screenshots/](screenshots) (see [Screenshots and evidence](#screenshots-and-evidence)) |
-| Milestone 6a: Gluster removed and disks wiped for the CephFS phase | Complete ([docs/teardown.md](docs/teardown.md)) |
-| CephFS phase and comparison | Planned |
+| Milestone 6: handover to the CephFS lab (Gluster removed, disks wiped) | Complete ([docs/teardown.md](docs/teardown.md)) |
+| CephFS phase and comparison | In [cephfs-replicated-lab](https://github.com/OB-Adams/cephfs-replicated-lab) |
 
 The full tracker is in [docs/milestones.md](docs/milestones.md). Anything not listed as complete is not implemented.
 
@@ -653,7 +653,7 @@ Raw command output and log excerpts from the drills are in [docs/evidence](docs/
 ## Future improvements
 
 1. Ansible: a dedicated non-root user with `become`, and Molecule tests for the roles.
-2. Phase 2: CephFS on the same VMs, the same failure drills, the same `fio` profiles, and a written comparison.
+2. Phase 2, in [cephfs-replicated-lab](https://github.com/OB-Adams/cephfs-replicated-lab): CephFS on the same VMs, the same failure drills, the same `fio` profiles, and a written comparison.
 3. The Gluster benchmark repeated with TLS off, to measure what encryption costs.
 
 ## References
@@ -668,4 +668,4 @@ Raw command output and log excerpts from the drills are in [docs/evidence](docs/
 
 ## TL;DR
 
-Three VMs form a GlusterFS volume (`gv0`) on LVM thin and XFS bricks, replica 3 and later expanded to 2 x 3, mounted from a fourth VM with the FUSE client. Nine drills covered failure, recovery, brick replacement, expansion, mutual TLS and alerting, and a `fio` baseline measured the volume against the raw filesystem under it; the results are in [Key results](#key-results) and the evidence in `docs/evidence`. Ansible playbooks describe the same lab as code and are lint- and syntax-checked in CI. Not done yet: the CephFS comparison.
+Three VMs form a GlusterFS volume (`gv0`) on LVM thin and XFS bricks, replica 3 and later expanded to 2 x 3, mounted from a fourth VM with the FUSE client. Nine drills covered failure, recovery, brick replacement, expansion, mutual TLS and alerting, and a `fio` baseline measured the volume against the raw filesystem under it; the results are in [Key results](#key-results) and the evidence in `docs/evidence`. Ansible playbooks describe the same lab as code and are lint- and syntax-checked in CI. The CephFS phase and the comparison continue in [cephfs-replicated-lab](https://github.com/OB-Adams/cephfs-replicated-lab).

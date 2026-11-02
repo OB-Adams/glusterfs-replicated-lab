@@ -132,7 +132,7 @@ In screenshots 46 and 47, the text after `run N of 3` on each progress line is t
 
 ## Reusing these tests
 
-The six job files and `run-bench.sh` are unchanged from this run. For phase 2:
+The six job files and `run-bench.sh` are unchanged from this run. Phase 2, in [cephfs-replicated-lab](https://github.com/OB-Adams/cephfs-replicated-lab), runs them against CephFS:
 
 ```bash
 ./benchmarks/run-bench.sh cephfs /mnt/cephfs/bench 3

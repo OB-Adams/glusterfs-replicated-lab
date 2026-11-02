@@ -1,6 +1,6 @@
 # Benchmarks
 
-`fio` workloads for milestone 4, kept here so phase 2 can run exactly the same tests against CephFS. Results and the write-up are in [../docs/benchmark.md](../docs/benchmark.md).
+`fio` workloads for milestone 4, kept here so phase 2, in [cephfs-replicated-lab](https://github.com/OB-Adams/cephfs-replicated-lab), can run exactly the same tests against CephFS. Results and the write-up are in [../docs/benchmark.md](../docs/benchmark.md).
 
 | File | Purpose |
 |---|---|
