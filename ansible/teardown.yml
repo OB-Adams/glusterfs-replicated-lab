@@ -16,9 +16,19 @@
         that: confirm_teardown | default('') == lab_volume
         fail_msg: "This destroys {{ lab_volume }} and wipes the data disks. Re-run with -e confirm_teardown={{ lab_volume }}"
         quiet: true
+      tags: [always]
 
+# Repeat the guard on each destructive target play. A --limit that excludes localhost
+# skips the first play; these target-side guards prevent teardown from proceeding anyway.
 - name: Prometheus and Grafana
   hosts: monitoring
+  pre_tasks:
+    - name: Require explicit teardown confirmation on the target play
+      ansible.builtin.assert:
+        that: confirm_teardown | default('') == lab_volume
+        fail_msg: "Refusing teardown: pass -e confirm_teardown={{ lab_volume }} to confirm volume and brick destruction."
+        quiet: true
+      tags: [always]
   tasks:
     - name: Remove the monitoring stack
       ansible.builtin.import_role:
@@ -27,6 +37,13 @@
 
 - name: Client
   hosts: gluster_clients
+  pre_tasks:
+    - name: Require explicit teardown confirmation on the target play
+      ansible.builtin.assert:
+        that: confirm_teardown | default('') == lab_volume
+        fail_msg: "Refusing teardown: pass -e confirm_teardown={{ lab_volume }} to confirm volume and brick destruction."
+        quiet: true
+      tags: [always]
   tasks:
     - name: Unmount and remove the client
       ansible.builtin.import_role:
@@ -40,6 +57,13 @@
 
 - name: Volume and pool
   hosts: gluster_servers[0]
+  pre_tasks:
+    - name: Require explicit teardown confirmation on the target play
+      ansible.builtin.assert:
+        that: confirm_teardown | default('') == lab_volume
+        fail_msg: "Refusing teardown: pass -e confirm_teardown={{ lab_volume }} to confirm volume and brick destruction."
+        quiet: true
+      tags: [always]
   gather_facts: false
   tasks:
     - name: Delete the volume and dissolve the pool
@@ -49,6 +73,13 @@
 
 - name: Storage servers
   hosts: gluster_servers
+  pre_tasks:
+    - name: Require explicit teardown confirmation on the target play
+      ansible.builtin.assert:
+        that: confirm_teardown | default('') == lab_volume
+        fail_msg: "Refusing teardown: pass -e confirm_teardown={{ lab_volume }} to confirm volume and brick destruction."
+        quiet: true
+      tags: [always]
   tasks:
     - name: Remove the exporter
       ansible.builtin.import_role:
