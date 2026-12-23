@@ -1,6 +1,6 @@
 # Milestones
 
-Status values: Planned, In progress, Blocked, Complete. A milestone is marked Complete only when its acceptance criteria were actually met in the lab.
+Status values: Planned, In progress, Blocked, Implemented (runtime acceptance outstanding), Complete. A milestone is marked Complete only when its acceptance criteria were actually met in the lab.
 
 | # | Milestone | Status |
 |---|---|---|
@@ -8,7 +8,7 @@ Status values: Planned, In progress, Blocked, Complete. A milestone is marked Co
 | 2 | Brick replacement, expansion and rebalance | Complete |
 | 3 | Security and monitoring | Complete |
 | 4 | Benchmark baseline | Complete |
-| 5 | Ansible automation | In progress |
+| 5 | Ansible automation | Implemented; runtime acceptance outstanding |
 | 6 | Handover to the CephFS lab | Complete |
 
 ## Milestone 1: replicated cluster and failure drills
@@ -87,7 +87,9 @@ Status values: Planned, In progress, Blocked, Complete. A milestone is marked Co
 
 **Acceptance criteria.** Second run reports no changes. The result passes the same verification commands as the manual build.
 
-**Status (2026-11-01).** The playbooks in [../ansible](../ansible) describe the lab as it stands after milestone 4: the pool, the `2 x 3` volume on two LVM thin bricks per server, mutual TLS with a CA created on the control node, `auth.allow`, the client mount, the exporters, and Prometheus and Grafana. There are eight roles; each has defaults, an argument spec, and build, verify and teardown entry points. They pass `ansible-lint` at the `production` profile and a syntax check, which CI runs on every push. Every role's argument spec accepts the inventory's values, and the certificate role changes nothing on a second run. The rebuild procedure (check mode against the hand-built lab, teardown, build, second run, `verify.yml`) is in [../ansible/README.md](../ansible/README.md).
+**Status (2026-11-01).** The playbooks in [../ansible](../ansible) describe the lab as it stands after milestone 4: the pool, the `2 x 3` volume on two LVM thin bricks per server, mutual TLS with a CA created on the control node, `auth.allow`, the client mount, the exporters, and Prometheus and Grafana. There are eight roles with defaults and argument specifications; verification and teardown entry points are provided where applicable. They pass `ansible-lint` at the `production` profile and a syntax check, which CI runs on every push. Every role's argument spec accepts the inventory's values, and the certificate role changes nothing on a second run. The rebuild procedure (check mode against the hand-built lab, teardown, build, second run, `verify.yml`) is in [../ansible/README.md](../ansible/README.md).
+
+**Final disposition.** The manual lab was decommissioned successfully in milestone 6. A full fresh build, second-run `changed=0` and end-to-end verification are not evidenced in this repository. These remain outstanding acceptance tests for a future disposable environment; the successful teardown does not establish provisioning idempotence.
 
 ## Milestone 6: handover to the CephFS lab
 
