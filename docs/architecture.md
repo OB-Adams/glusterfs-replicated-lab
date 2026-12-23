@@ -2,6 +2,8 @@
 
 This document explains the components of the lab and how data and control traffic move between them. The diagrams are Mermaid source and render on GitHub.
 
+The topology below records the final manually built cluster before its November 1, 2026 teardown. A clean Ansible build instead assigns brick1 on every server to set 1 and brick2 to set 2; the historical swap on gluster3 came from the replacement drill.
+
 ## Components
 
 | Component | Runs on | Responsibility |
@@ -79,7 +81,7 @@ sequenceDiagram
     AFR-->>App: write complete
 ```
 
-AFR (Automatic File Replication) is the replication layer inside the client. If a brick does not acknowledge, the pending marker for it is not cleared on the bricks that did. Those `trusted.afr.gv0-client-N` attributes are the self-heal to-do list. Brick index N follows the brick order in `gluster volume info`: client-0 to client-2 are set 1 on gluster1, gluster2 and gluster3, and client-3 to client-5 are set 2 in the same order. The write path below shows one set; a file only ever goes to the three bricks of its own set.
+AFR (Automatic File Replication) is the replication layer inside the client. If a brick does not acknowledge, the pending marker for it is not cleared on the bricks that did. Those `trusted.afr.gv0-client-N` attributes are the self-heal to-do list. Brick index N follows the brick order in `gluster volume info`: client-0 to client-2 are set 1 on gluster1, gluster2 and gluster3, and client-3 to client-5 are set 2 in the same order. The write path above shows one set; ordinary file data is replicated to the three bricks of its own set.
 
 ## Availability states observed
 

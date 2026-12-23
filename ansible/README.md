@@ -7,7 +7,7 @@ Milestone 5. Playbooks that build the whole lab as it stands after milestone 4:
 - the FUSE client
 - the monitoring stack from milestone 3b
 
-Every task checks the current state before it acts, so that a second run against a built lab has nothing to change. The playbooks pass `ansible-lint` at the `production` profile and a syntax check, which CI runs on every push.
+The roles are designed to converge idempotently. A complete fresh build, second run with `changed=0`, and end-to-end verification have not been documented as passing. The guarded teardown was executed successfully; see [the teardown record](../docs/teardown.md). The playbooks pass `ansible-lint` at the `production` profile and a syntax check, which CI runs on every push.
 
 ## Layout
 
@@ -63,7 +63,7 @@ ansible all -m ping
 
 read -rsp 'Grafana admin password: ' GRAFANA_ADMIN_PASSWORD; echo; export GRAFANA_ADMIN_PASSWORD
 ansible-playbook site.yml                  # build, or converge
-ansible-playbook site.yml                  # again: changed=0
+ansible-playbook site.yml                  # again: expect changed=0
 ansible-playbook verify.yml                # read-only checks
 ansible-playbook site.yml --check --diff   # what a run would change, without changing it
 ansible-lint                               # what CI runs
@@ -73,7 +73,7 @@ Tags select parts of the build: `pki`, `common`, `servers`, `volume`, `client`, 
 
 ## Rebuilding from scratch
 
-A full rebuild from wiped VMs. It destroys `gv0` and wipes the brick disks.
+Proposed acceptance procedure for disposable VMs only. The teardown destroys `gv0` and wipes the brick disks. The original VMs were handed over to CephFS; do not run these commands on that environment. Check mode is not a guarantee of safety or successful provisioning, particularly on fresh hosts.
 
 1. Run `ansible-playbook site.yml --check --diff` against the hand-built lab. It changes nothing, and lists where the code and the lab differ.
 2. Run `ansible-playbook teardown.yml -e confirm_teardown=gv0`. Then check on a server that `/dev/vdb` and `/dev/vdc` have no partitions and no Gluster package is installed.
@@ -101,7 +101,7 @@ The password is read from the control node's environment at run time, never writ
 
 **The volume is built brick-major.** `brick1` on every server forms replica set 1 and `brick2` set 2. The hand-built lab has `gluster3`'s two bricks the other way round, a result of the brick move in 2b. The playbook does not reorder an existing volume.
 
-**Existing disks are not relabelled.** The partition step only runs on a disk with no partition 1, the filesystem step never reformats, and the volume group and thin volume steps never shrink. Running `site.yml` against a built lab cannot destroy a brick.
+**Existing disks are not relabelled.** The partition step only runs on a disk with no partition 1, the filesystem step never reformats, and the volume group and thin volume steps never shrink. These safeguards reduce risk but do not guarantee safety on arbitrary existing disks. Confirm disk identities, partition layout and ownership before running provisioning.
 
 **Teardown is guarded.** `teardown.yml` refuses to run without `-e confirm_teardown=gv0`, and refuses to wipe a disk that holds the root filesystem.
 

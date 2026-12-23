@@ -1,5 +1,7 @@
 # Build guide
 
+This historical guide describes the initial three-brick replica-3 build, not the final six-brick topology. See [expansion.md](expansion.md) for the later expansion and [teardown.md](teardown.md) for the completed handover. Use disposable VMs and verify disk identities before following these instructions.
+
 Manual build of the lab, with the reason for each step. Commands are labelled with the machine they run on. Sizes are examples for a small data disk, so adjust them to yours.
 
 Tested on: UTM guests (aarch64) running a RHEL-family OS. Record your exact OS release and Gluster version in the README before publishing.
